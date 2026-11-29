@@ -19,9 +19,11 @@ interface AuthContextType {
   doctorProfile: DoctorProfile | null;
   loading: boolean;
   isConfigured: boolean;
+  isDemoMode: boolean;
   appLanguage: AppLanguage;
   setAppLanguage: (lang: AppLanguage) => void;
   login: (email: string, pass: string, expectedRole?: UserRole) => Promise<AppUser>;
+  loginDemoUser: (role: 'patient' | 'doctor') => void;
   signup: (params: {
     email: string;
     pass: string;
@@ -45,7 +47,64 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [patientProfile, setPatientProfile] = useState<PatientProfile | null>(null);
   const [doctorProfile, setDoctorProfile] = useState<DoctorProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
+    return localStorage.getItem('voiceflow_demo_mode') === 'true';
+  });
   const isConfigured = isFirebaseConfigured();
+
+  const loginDemoUser = (role: 'patient' | 'doctor') => {
+    setIsDemoMode(true);
+    localStorage.setItem('voiceflow_demo_mode', 'true');
+    localStorage.setItem('voiceflow_demo_role', role);
+    if (role === 'patient') {
+      const demoUser: AppUser = {
+        uid: 'demo-patient-001',
+        email: 'demo.patient@voiceflow.ai',
+        displayName: 'Demo Patient',
+        role: 'patient',
+        preferredLanguage: 'hinglish',
+        createdAt: new Date().toISOString(),
+      };
+      const demoProfile: PatientProfile = {
+        patientId: 'demo-patient-001',
+        uniquePatientId: 'VF-DEMO-001',
+        fullName: 'Demo Patient',
+        age: 32,
+        gender: 'Female',
+        preferredLanguage: 'hinglish',
+        phoneNumber: '+91 9876543210',
+        authorizedDoctorIds: ['demo-doctor-001'],
+        createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
+      };
+      setAppUser(demoUser);
+      setPatientProfile(demoProfile);
+      setDoctorProfile(null);
+    } else {
+      const demoUser: AppUser = {
+        uid: 'demo-doctor-001',
+        email: 'dr.sharma@apollo.demo',
+        displayName: 'Dr. Priya Sharma',
+        role: 'doctor',
+        preferredLanguage: 'en-IN',
+        createdAt: new Date().toISOString(),
+      };
+      const demoProfile: DoctorProfile = {
+        doctorId: 'demo-doctor-001',
+        fullName: 'Dr. Priya Sharma',
+        specialization: 'General Medicine',
+        registrationNumber: 'MCI-9999',
+        clinicOrHospital: 'Apollo Hospitals',
+        qualifications: 'MBBS, MD (General Medicine)',
+        description: 'Senior Consultant Physician at Apollo Hospitals with 12+ years experience in clinical internal medicine.',
+        isVerified: true,
+        preferredLanguage: 'en-IN',
+        createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
+      };
+      setAppUser(demoUser);
+      setDoctorProfile(demoProfile);
+      setPatientProfile(null);
+    }
+  };
 
   // Language state persisted in localStorage and Firebase User Profile
   const [appLanguage, setAppLanguageState] = useState<AppLanguage>(() => {
@@ -108,6 +167,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
+    const savedDemo = localStorage.getItem('voiceflow_demo_mode') === 'true';
+    const savedRole = (localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor') || 'patient';
+    if (savedDemo) {
+      loginDemoUser(savedRole);
+      setLoading(false);
+      return;
+    }
+
     if (!auth) {
       setLoading(false);
       return;
@@ -243,11 +310,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-    if (!auth) return;
-    await firebaseSignOut(auth);
+    localStorage.removeItem('voiceflow_demo_mode');
+    localStorage.removeItem('voiceflow_demo_role');
+    setIsDemoMode(false);
+    if (auth) {
+      try {
+        await firebaseSignOut(auth);
+      } catch (err) {
+        console.warn('Sign out warning:', err);
+      }
+    }
     setAppUser(null);
     setPatientProfile(null);
     setDoctorProfile(null);
+    setCurrentUser(null);
   };
 
   return (
@@ -259,9 +335,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         doctorProfile,
         loading,
         isConfigured,
+        isDemoMode,
         appLanguage,
         setAppLanguage,
         login,
+        loginDemoUser,
         signup,
         logout,
         refreshProfile,

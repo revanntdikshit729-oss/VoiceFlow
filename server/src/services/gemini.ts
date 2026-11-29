@@ -170,6 +170,11 @@ export interface ProcessTranscriptInput {
 }
 
 export async function processHealthUpdate(input: ProcessTranscriptInput) {
+  if (!apiKey || !genAI) {
+    console.info('ℹ️ Running processHealthUpdate in Demo Mode (GEMINI_API_KEY not configured)');
+    return fallbackProcessHealthUpdate(input);
+  }
+
   const spokenDesc = getLanguageDescription(input.language);
   const preferredLang = input.preferredLanguage || input.language;
   const targetDesc = getLanguageDescription(preferredLang);
@@ -306,7 +311,9 @@ function fallbackProcessHealthUpdate(input: ProcessTranscriptInput) {
       persistentSymptoms,
       newSymptoms,
       patientReportedNotes: 'Patient-reported health changes compared to baseline'
-    }
+    },
+    isDemoMode: !apiKey,
+    demoNotice: !apiKey ? 'Demonstrating rule-based clinical NLP in Demo Mode (GEMINI_API_KEY not configured).' : undefined
   };
 }
 
@@ -318,6 +325,11 @@ export interface CorrectHealthUpdateInput {
 }
 
 export async function correctHealthUpdate(input: CorrectHealthUpdateInput) {
+  if (!apiKey || !genAI) {
+    console.info('ℹ️ Running correctHealthUpdate in Demo Mode (GEMINI_API_KEY not configured)');
+    return fallbackCorrectHealthUpdate(input);
+  }
+
   const spokenDesc = getLanguageDescription(input.language);
   const preferredLang = input.preferredLanguage || input.language;
   const targetDesc = getLanguageDescription(preferredLang);
@@ -391,6 +403,8 @@ function fallbackCorrectHealthUpdate(input: CorrectHealthUpdateInput) {
   corrected.patientFriendlyNote = confirmation;
   corrected.spokenConfirmation = confirmation;
   corrected.clinicalNote = `${corrected.clinicalNote} [Corrected via voice: "${input.correctionTranscript}"]`;
+  corrected.isDemoMode = !apiKey;
+  corrected.demoNotice = !apiKey ? 'Demonstrating rule-based voice correction in Demo Mode (GEMINI_API_KEY not configured).' : undefined;
 
   return corrected;
 }
@@ -402,6 +416,20 @@ export interface GenerateDoctorBriefInput {
 }
 
 export async function generateDoctorMemoryBrief(input: GenerateDoctorBriefInput) {
+  if (!apiKey || !genAI) {
+    console.info('ℹ️ Running generateDoctorMemoryBrief in Demo Mode (GEMINI_API_KEY not configured)');
+    return {
+      quickSummary: 'Patient reports ongoing symptoms with updates recorded on timeline (Demo Mode).',
+      improvedSymptoms: [],
+      persistentSymptoms: [],
+      newSymptoms: [],
+      medicationFeedback: 'None reported',
+      clinicalAlertsOrFollowUpRecommendations: ['Review latest patient-reported timeline updates.'],
+      isDemoMode: true,
+      demoNotice: 'AI Demo Mode: Generated without GEMINI_API_KEY.'
+    };
+  }
+
   const prompt = `
 ${MEDICAL_SAFETY_GUARDRAIL}
 
@@ -611,12 +639,15 @@ Output strictly valid JSON matching this schema:
 `;
 
   try {
+    if (!apiKey || !genAI) {
+      throw new Error('GEMINI_API_KEY not configured');
+    }
     return await generateJsonContent(prompt);
   } catch (err: any) {
     console.warn(`[Gemini fallback applied for intelligent health change brief]: ${err.message}`);
     return {
       hasReliableComparison: true,
-      quickSummary: 'Health comparison between latest update and previous record.',
+      quickSummary: 'Health comparison between latest update and previous record (Demo Mode).',
       categories: {
         improved: [],
         persistent: (input.latestUpdate.symptoms || []).map((s) => ({
@@ -633,6 +664,8 @@ Output strictly valid JSON matching this schema:
         medicationAdherence: input.latestUpdate.medicationAdherenceReported || 'Noted',
         treatmentPlanContext: 'Under doctor review',
       },
+      isDemoMode: !apiKey,
+      demoNotice: !apiKey ? 'AI Demo Mode: Generated without GEMINI_API_KEY.' : undefined,
     };
   }
 }
@@ -647,7 +680,7 @@ export async function translateMedicalSummary(input: {
   sourceLanguage?: string;
   patientName?: string;
   context?: string;
-}): Promise<{ translatedText: string; targetLanguage: string; targetLanguageLabel: string }> {
+}): Promise<{ translatedText: string; targetLanguage: string; targetLanguageLabel: string; isDemoMode?: boolean }> {
   const targetDesc = getLanguageDescription(input.targetLanguage);
   const sourceDesc = getLanguageDescription(input.sourceLanguage);
 
@@ -696,6 +729,9 @@ Output strictly valid JSON matching:
 `;
 
   try {
+    if (!apiKey || !genAI) {
+      throw new Error('GEMINI_API_KEY not configured');
+    }
     const res = await generateJsonContent(prompt);
     return {
       translatedText: res.translatedText || input.text,
@@ -710,6 +746,7 @@ Output strictly valid JSON matching:
       translatedText: fallback,
       targetLanguage: input.targetLanguage,
       targetLanguageLabel: targetDesc,
+      isDemoMode: !apiKey,
     };
   }
 }

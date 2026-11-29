@@ -34,7 +34,7 @@ interface DualRoleAuthProps {
 }
 
 export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) => {
-  const { login, signup, isConfigured, appLanguage, setAppLanguage } = useAuth();
+  const { login, loginDemoUser, signup, isConfigured, appLanguage, setAppLanguage } = useAuth();
   const t = translations[appLanguage] || translations.en;
   const roleLabels = getLocalizedRoleButtons(appLanguage);
   const { registerHandler, speakFeedback, toggleListening } = useVoiceNavigation();
@@ -223,6 +223,42 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
         </div>
       )}
 
+      {/* Scaler Hackathon Zero-Key Quick Access Demo Card */}
+      <div className="mb-6 p-5 rounded-2xl bg-gradient-to-r from-teal-500/10 via-emerald-500/10 to-blue-500/10 dark:from-teal-950/40 dark:via-emerald-950/40 dark:to-blue-950/40 border border-teal-500/20 dark:border-teal-500/30 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-600 to-emerald-500 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-md">
+            ✨
+          </div>
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-sm text-slate-900 dark:text-white">Scaler Hackathon Demo Mode</span>
+              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                Ready to Evaluate
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Test full voice capture, multilingual clinical AI extraction, and medical timeline sharing without configuring private API keys.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => loginDemoUser('patient')}
+            className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs shadow-md shadow-teal-600/20 transition-all text-center"
+          >
+            Enter as Patient
+          </button>
+          <button
+            type="button"
+            onClick={() => loginDemoUser('doctor')}
+            className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-md shadow-blue-600/20 transition-all text-center"
+          >
+            Enter as Doctor
+          </button>
+        </div>
+      </div>
+
       {/* ============================================================ */}
       {/* 1. WELCOME SCREEN: ROLE SELECTION CARDS                       */}
       {/* ============================================================ */}
@@ -276,7 +312,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
                     const opt = languageOptions.find((l) => l.code === newLang);
                     speakFeedback(`Language set to ${opt?.label || newLang}`);
                   }}
-                  className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500 focus:outline-none shadow-sm cursor-pointer"
+                  className="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500 focus:outline-none shadow-sm cursor-pointer"
                 >
                   {languageOptions.map((opt) => (
                     <option key={opt.code} value={opt.code} className="text-slate-900 dark:text-white">
@@ -525,7 +561,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
                           ? t.fullNamePlaceholderDoctor
                           : t.fullNamePlaceholderPatient
                       }
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                   </div>
                 </div>
@@ -538,7 +574,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
                   <select
                     value={preferredSpeakingLang}
                     onChange={(e) => setPreferredSpeakingLang(e.target.value as LanguageCode)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer"
                   >
                     {languageOptions.map((opt) => (
                       <option key={opt.code} value={opt.locale}>
@@ -572,7 +608,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
                           value={registrationNumber}
                           onChange={(e) => setRegistrationNumber(e.target.value)}
                           placeholder={t.registrationNumberPlaceholder}
-                          className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                       </div>
                     </div>
@@ -587,7 +623,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
                           value={specialization}
                           onChange={(e) => setSpecialization(e.target.value)}
                           placeholder="e.g. Cardiologist"
-                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                       </div>
                       <div>
@@ -599,7 +635,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
                           value={clinicOrHospital}
                           onChange={(e) => setClinicOrHospital(e.target.value)}
                           placeholder="e.g. Apollo Hospital"
-                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                       </div>
                     </div>
@@ -629,7 +665,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t.emailPlaceholder}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
               </div>
             </div>
@@ -648,7 +684,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
               </div>
             </div>
@@ -668,7 +704,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
               </div>

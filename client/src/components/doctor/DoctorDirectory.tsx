@@ -94,7 +94,7 @@ export const DoctorDirectory: React.FC<DoctorDirectoryProps> = ({
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Directory Header & Voice Discovery Hint */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-teal-800 via-teal-900 to-slate-900 text-white shadow-xl space-y-4">
+      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-teal-700 via-teal-800 to-blue-800 text-white shadow-xl shadow-teal-900/10 space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
@@ -122,7 +122,7 @@ export const DoctorDirectory: React.FC<DoctorDirectoryProps> = ({
         <div className="p-3.5 rounded-2xl bg-white/10 border border-white/15 backdrop-blur text-xs flex items-center gap-2.5">
           <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
           <p className="text-teal-100">
-            <strong>Voice Command:</strong> Speak <code className="bg-black/30 px-1.5 py-0.5 rounded text-amber-200 font-mono">&ldquo;Connect me to Doctor [Name]&rdquo;</code> to automatically discover and connect with any doctor.
+            <strong>Voice Command:</strong> Speak <code className="bg-white/20 px-1.5 py-0.5 rounded text-amber-100 font-mono">&ldquo;Connect me to Doctor [Name]&rdquo;</code> to automatically discover and connect with any doctor.
           </p>
         </div>
 

@@ -28,7 +28,7 @@ const MainContent: React.FC<{
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen flex flex-col bg-[#f8fafc] dark:bg-slate-950 text-[#172033] dark:text-slate-100 transition-colors">
       <Navbar
         onOpenSetupGuide={onOpenSetupGuide}
         darkMode={darkMode}
@@ -50,7 +50,7 @@ const MainContent: React.FC<{
       {/* App-Wide Floating Voice Navigation Banner */}
       <VoiceNavigationBanner />
 
-      <footer className="border-t border-slate-200 dark:border-slate-800 py-6 text-center text-xs text-slate-400">
+      <footer className="border-t border-[#e2e8f0] dark:border-slate-800 py-6 text-center text-xs text-[#64748b]">
         <p className="max-w-md mx-auto">
           {t.footerText}
         </p>
@@ -61,9 +61,24 @@ const MainContent: React.FC<{
 
 export default function App() {
   const [darkMode, setDarkMode] = useState<boolean>(() => {
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    // Light mode by default for all visitors regardless of OS preference.
+    // Only enable dark mode if explicitly chosen and stored by the user.
+    try {
+      return localStorage.getItem('voiceflow_theme') === 'dark';
+    } catch {
+      return false;
+    }
   });
   const [isSetupOpen, setIsSetupOpen] = useState(false);
+
+  const handleSetDarkMode = (val: boolean) => {
+    setDarkMode(val);
+    try {
+      localStorage.setItem('voiceflow_theme', val ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  };
 
   useEffect(() => {
     if (darkMode) {
@@ -79,7 +94,7 @@ export default function App() {
         <MainContent
           onOpenSetupGuide={() => setIsSetupOpen(true)}
           darkMode={darkMode}
-          setDarkMode={setDarkMode}
+          setDarkMode={handleSetDarkMode}
         />
         <SetupInstructionsModal
           isOpen={isSetupOpen}

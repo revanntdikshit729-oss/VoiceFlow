@@ -134,6 +134,150 @@ export function toSafeTimeMs(val: any): number {
   return 0;
 }
 
+// ============================================================================
+// IN-MEMORY DEMO DATA STORE (Zero-Key / Offline Hackathon Evaluation Fallback)
+// ============================================================================
+const demoPatientUser: AppUser = {
+  uid: 'demo-patient-001',
+  email: 'demo.patient@voiceflow.ai',
+  displayName: 'Demo Patient',
+  role: 'patient',
+  preferredLanguage: 'hinglish',
+  createdAt: new Date().toISOString(),
+};
+
+const demoDoctorUser: AppUser = {
+  uid: 'demo-doctor-001',
+  email: 'dr.sharma@apollo.demo',
+  displayName: 'Dr. Priya Sharma',
+  role: 'doctor',
+  preferredLanguage: 'en-IN',
+  createdAt: new Date().toISOString(),
+};
+
+const demoPatientProfile: PatientProfile = {
+  patientId: 'demo-patient-001',
+  uniquePatientId: 'VF-DEMO-001',
+  fullName: 'Demo Patient',
+  age: 32,
+  gender: 'Female',
+  preferredLanguage: 'hinglish',
+  phoneNumber: '+91 9876543210',
+  authorizedDoctorIds: ['demo-doctor-001'],
+  createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
+};
+
+const demoDoctorProfile: DoctorProfile = {
+  doctorId: 'demo-doctor-001',
+  fullName: 'Dr. Priya Sharma',
+  specialization: 'General Medicine',
+  registrationNumber: 'MCI-9999',
+  clinicOrHospital: 'Apollo Hospitals',
+  qualifications: 'MBBS, MD (General Medicine)',
+  description: 'Senior Consultant Physician at Apollo Hospitals with 12+ years experience in clinical internal medicine.',
+  isVerified: true,
+  preferredLanguage: 'en-IN',
+  createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
+};
+
+const demoPublicDoctors: PublicDoctorProfile[] = [
+  {
+    doctorId: 'demo-doctor-001',
+    fullName: 'Dr. Priya Sharma',
+    specialization: 'General Medicine',
+    registrationNumber: 'MCI-9999',
+    clinicOrHospital: 'Apollo Hospitals',
+    qualifications: 'MBBS, MD (General Medicine)',
+    description: 'Senior Consultant Physician with 12+ years of experience in internal medicine.',
+    isVerified: true,
+  },
+  {
+    doctorId: 'demo-doctor-002',
+    fullName: 'Dr. Prag',
+    specialization: 'General Medicine',
+    registrationNumber: 'MCI-8888',
+    clinicOrHospital: 'Apollo Hospitals',
+    qualifications: 'MBBS, DNB',
+    description: 'Consultant General Medicine practicing at Apollo Hospitals.',
+    isVerified: true,
+  },
+];
+
+const demoConsultations: Consultation[] = [
+  {
+    id: 'demo-consult-001',
+    patientId: 'demo-patient-001',
+    doctorId: 'demo-doctor-001',
+    doctorName: 'Dr. Priya Sharma',
+    doctorSpecialization: 'General Medicine',
+    doctorRegNumber: 'MCI-9999',
+    isInitialBaseline: true,
+    consultationDate: new Date(Date.now() - 3 * 86400000).toISOString(),
+    chiefComplaints: ['High fever for 2 days', 'Dry cough', 'Mild throat discomfort'],
+    diagnosis: 'Acute Viral Upper Respiratory Infection',
+    baselineSymptoms: [
+      { symptom: 'Fever', severity: 'moderate', notes: 'Temperature spikes up to 101.4F in evenings' },
+      { symptom: 'Cough', severity: 'mild', notes: 'Dry, irritating cough worse at night' },
+    ],
+    treatmentPlan: 'Tab Paracetamol 650mg TDS as needed for fever. Tab Levocetirizine 5mg OD at bedtime x 5 days. Steam inhalation twice daily.',
+    followUpAdvice: 'Record daily voice updates. Follow up in clinic if fever persists beyond 3 days or shortness of breath develops.',
+    createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
+  },
+];
+
+const demoHealthUpdates: HealthUpdate[] = [
+  {
+    id: 'demo-update-001',
+    patientId: 'demo-patient-001',
+    consultationId: 'demo-consult-001',
+    baselineConsultationId: 'demo-consult-001',
+    rawTranscript: 'Bukhar pehle se kaafi kam hai, lekin cough abhi bhi halka sa ho raha hai.',
+    language: 'hinglish',
+    preferredLanguage: 'hinglish',
+    isConfirmed: true,
+    status: 'confirmed',
+    finalConfirmedSummary: 'Aapne bataya ki bukhar pehle se kam hua hai, lekin khansi abhi bhi ho rahi hai.',
+    structuredSummary: {
+      symptoms: [
+        { symptom: 'Fever', status: 'improved', severity: 'mild', notes: 'Bukhar pehle se kaafi kam hai' },
+        { symptom: 'Cough', status: 'persistent', severity: 'mild', notes: 'Halka sa cough ho raha hai' },
+      ],
+      generalWellbeing: 'Feeling slightly better compared to yesterday',
+      patientFriendlyNote: 'Aapne bataya ki bukhar pehle se kam hua hai, lekin khansi abhi bhi ho rahi hai.',
+      clinicalNote: 'Patient reports improvement in fever (mild/subsiding); mild persistent cough continuing.',
+      durationOrOnset: 'Day 2 of treatment',
+      medicationAdherenceReported: 'Taking Paracetamol and steam inhalation as advised',
+      comparisonWithBaseline: {
+        improvedSymptoms: ['Fever reduced - patient-reported'],
+        persistentSymptoms: ['Cough still continuing'],
+        newSymptoms: [],
+        patientReportedNotes: 'Patient-reported health changes compared to baseline',
+      },
+    },
+    correctionHistory: [],
+    confirmedAt: new Date(Date.now() - 1 * 86400000).toISOString(),
+    createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
+  },
+];
+
+const demoConnectionRequests: ConnectionRequest[] = [
+  {
+    id: 'demo-patient-001_demo-doctor-001',
+    patientId: 'demo-patient-001',
+    uniquePatientId: 'VF-DEMO-001',
+    patientName: 'Demo Patient',
+    patientEmail: 'demo.patient@voiceflow.ai',
+    doctorId: 'demo-doctor-001',
+    doctorName: 'Dr. Priya Sharma',
+    doctorSpecialization: 'General Medicine',
+    doctorClinic: 'Apollo Hospitals',
+    doctorRegNumber: 'MCI-9999',
+    status: 'approved',
+    initiatedBy: 'patient',
+    createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
+  },
+];
+
 export const dbService = {
   // --- User Profiles ---
   async createUserProfile(user: AppUser): Promise<void> {
@@ -145,7 +289,9 @@ export const dbService = {
   },
 
   async getUserProfile(uid: string): Promise<AppUser | null> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || uid.startsWith('demo-')) {
+      return uid.includes('doctor') ? demoDoctorUser : demoPatientUser;
+    }
     const snap = await getDoc(doc(db, 'users', uid));
     if (!snap.exists()) return null;
     return snap.data() as AppUser;
@@ -175,7 +321,9 @@ export const dbService = {
   },
 
   async getPatientProfile(patientId: string): Promise<PatientProfile | null> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || patientId.startsWith('demo-')) {
+      return demoPatientProfile;
+    }
     const snap = await getDoc(doc(db, 'patients', patientId));
     if (!snap.exists()) return null;
     const data = snap.data() as PatientProfile;
@@ -195,8 +343,8 @@ export const dbService = {
     patientId: string,
     callback: (profile: PatientProfile | null) => void
   ): () => void {
-    if (!db) {
-      console.warn('Firestore is not configured.');
+    if (!db || patientId.startsWith('demo-')) {
+      callback(demoPatientProfile);
       return () => {};
     }
     const docRef = doc(db, 'patients', patientId);
@@ -311,7 +459,9 @@ export const dbService = {
   },
 
   async getDoctorProfile(doctorId: string): Promise<DoctorProfile | null> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || doctorId.startsWith('demo-')) {
+      return demoDoctorProfile;
+    }
     const snap = await getDoc(doc(db, 'doctors', doctorId));
     if (!snap.exists()) return null;
     return snap.data() as DoctorProfile;
@@ -330,7 +480,7 @@ export const dbService = {
   },
 
   async getAllDoctors(): Promise<DoctorProfile[]> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db) return [demoDoctorProfile];
     const q = query(collection(db, 'doctors'));
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as DoctorProfile));
@@ -342,7 +492,9 @@ export const dbService = {
    * Uses where('isVerified', '==', true) to comply with Firestore security rules.
    */
   async getPublicDoctorsDirectory(): Promise<PublicDoctorProfile[]> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db) {
+      return demoPublicDoctors;
+    }
     const q = query(collection(db, 'doctors'), where('isVerified', '==', true));
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
@@ -366,7 +518,10 @@ export const dbService = {
    * Emits updates immediately when a doctor is newly verified or profile details change.
    */
   subscribePublicDoctorsDirectory(callback: (doctors: PublicDoctorProfile[]) => void): () => void {
-    if (!db) return () => {};
+    if (!db) {
+      callback(demoPublicDoctors);
+      return () => {};
+    }
     const q = query(collection(db, 'doctors'), where('isVerified', '==', true));
     return onSnapshot(
       q,
@@ -423,51 +578,134 @@ export const dbService = {
   }): Promise<ConnectionRequest> {
     if (!db) throw new Error('Firestore is not configured.');
 
-    // Deterministic canonical requestId: ${patientId}_${doctorId}
-    const requestId = `${params.patientId}_${params.doctorId}`;
-    const requestDocRef = doc(db, 'connection_requests', requestId);
+    const cleanPatientId = params.patientId?.trim();
+    const cleanDoctorId = params.doctorId?.trim();
 
-    // Check if request already exists between this patient and doctor by direct ID lookup
-    const existingSnap = await getDoc(requestDocRef);
-    if (existingSnap.exists()) {
-      const active = existingSnap.data() as ConnectionRequest;
-      if (active.status === 'approved' || active.status === 'accepted') {
-        throw new Error(`You are already connected with Dr. ${params.doctorName}.`);
-      } else if (active.status === 'pending') {
-        throw new Error(`A connection request is already pending with Dr. ${params.doctorName}.`);
-      }
+    if (!cleanPatientId || !cleanDoctorId) {
+      throw new Error('Missing valid patient or doctor ID.');
+    }
+    if (cleanPatientId === cleanDoctorId) {
+      throw new Error('Cannot send a connection request to your own profile.');
     }
 
-    const newRequest: ConnectionRequest = {
+    if (!db || cleanPatientId.startsWith('demo-')) {
+      const mockReq: ConnectionRequest = {
+        id: `${cleanPatientId}_${cleanDoctorId}`,
+        patientId: cleanPatientId,
+        uniquePatientId: params.uniquePatientId || 'VF-DEMO-001',
+        patientName: params.patientName || 'Demo Patient',
+        doctorId: cleanDoctorId,
+        doctorName: params.doctorName || 'Dr. Priya Sharma',
+        doctorSpecialization: params.doctorSpecialization || 'General Medicine',
+        doctorClinic: params.doctorClinic || 'Apollo Hospitals',
+        doctorRegNumber: params.doctorRegNumber || 'MCI-9999',
+        status: 'pending',
+        initiatedBy: 'patient',
+        createdAt: new Date().toISOString(),
+      };
+      demoConnectionRequests.unshift(mockReq);
+      return mockReq;
+    }
+
+    // Deterministic canonical requestId: ${patientId}_${doctorId}
+    const requestId = `${cleanPatientId}_${cleanDoctorId}`;
+    const requestDocRef = doc(db, 'connection_requests', requestId);
+
+    // Check if request already exists between this patient and doctor by direct ID lookup.
+    // Wrap in try-catch because when the document does not exist, Firestore rule evaluation
+    // of resource.data throws permission-denied (due to resource == null in CEL).
+    try {
+      const existingSnap = await getDoc(requestDocRef);
+      if (existingSnap.exists()) {
+        const active = existingSnap.data() as ConnectionRequest;
+        if (active.status === 'approved' || active.status === 'accepted') {
+          throw new Error(`You are already connected with Dr. ${params.doctorName || 'Doctor'}.`);
+        } else if (active.status === 'pending') {
+          throw new Error(`A connection request is already pending with Dr. ${params.doctorName || 'Doctor'}.`);
+        }
+      }
+    } catch (checkErr: any) {
+      if (checkErr.message?.includes('already connected') || checkErr.message?.includes('already pending')) {
+        throw checkErr;
+      }
+      // Non-existent document or initial lookup permission restricted; proceed to create.
+    }
+
+    // Build strictly compliant payload conforming to deployed Firestore security rules:
+    // 1. All mandatory fields present (id, patientId, doctorId, status, initiatedBy, createdAt, etc.)
+    // 2. Exact key whitelist matching security rules
+    // 3. String length constraints respected
+    // 4. NO null values (optional fields only added if valid non-empty string <= max size)
+    const payload: Record<string, any> = {
       id: requestId,
-      patientId: params.patientId,
-      uniquePatientId: params.uniquePatientId,
-      patientName: params.patientName?.trim() || 'Patient',
-      patientEmail: params.patientEmail,
-      patientPhotoURL: params.patientPhotoURL,
-      doctorId: params.doctorId,
-      doctorName: params.doctorName?.trim() || 'Doctor',
-      doctorSpecialization: params.doctorSpecialization?.trim() || 'General Practice',
-      doctorClinic: params.doctorClinic?.trim() || 'Clinic / Hospital',
-      doctorRegNumber: params.doctorRegNumber?.trim() || 'VERIFIED',
-      doctorPhotoURL: params.doctorPhotoURL,
+      patientId: cleanPatientId,
+      doctorId: cleanDoctorId,
       status: 'pending',
       initiatedBy: 'patient',
-      requestNote: (params.requestNote || `Patient requested connection to consult Dr. ${params.doctorName || 'Doctor'} and share medical timeline updates.`).slice(0, 1000),
+      patientName: (params.patientName?.trim() || 'Patient').slice(0, 150),
+      doctorName: (params.doctorName?.trim() || 'Doctor').slice(0, 150),
+      doctorSpecialization: (params.doctorSpecialization?.trim() || 'General Practice').slice(0, 150),
+      doctorClinic: (params.doctorClinic?.trim() || 'Clinic / Hospital').slice(0, 200),
+      doctorRegNumber: (params.doctorRegNumber?.trim() || 'VERIFIED').slice(0, 100),
       createdAt: new Date().toISOString(),
-    };
-
-    await setDoc(requestDocRef, sanitizeForFirestore({
-      ...newRequest,
       createdAtServer: serverTimestamp(),
       updatedAtServer: serverTimestamp(),
-    }));
+    };
 
-    return newRequest;
+    if (params.uniquePatientId && typeof params.uniquePatientId === 'string' && params.uniquePatientId.trim()) {
+      payload.uniquePatientId = params.uniquePatientId.trim().slice(0, 50);
+    }
+    if (params.patientEmail && typeof params.patientEmail === 'string' && params.patientEmail.trim()) {
+      payload.patientEmail = params.patientEmail.trim().slice(0, 150);
+    }
+    if (
+      params.patientPhotoURL &&
+      typeof params.patientPhotoURL === 'string' &&
+      params.patientPhotoURL.trim() &&
+      params.patientPhotoURL.length <= 2000
+    ) {
+      payload.patientPhotoURL = params.patientPhotoURL.trim();
+    }
+    if (
+      params.doctorPhotoURL &&
+      typeof params.doctorPhotoURL === 'string' &&
+      params.doctorPhotoURL.trim() &&
+      params.doctorPhotoURL.length <= 2000
+    ) {
+      payload.doctorPhotoURL = params.doctorPhotoURL.trim();
+    }
+    if (params.requestNote && typeof params.requestNote === 'string' && params.requestNote.trim()) {
+      payload.requestNote = params.requestNote.trim().slice(0, 1000);
+    } else {
+      payload.requestNote = `Patient requested connection to consult Dr. ${payload.doctorName} and share medical timeline updates.`.slice(0, 1000);
+    }
+
+    await setDoc(requestDocRef, sanitizeForFirestore(payload));
+
+    return {
+      id: requestId,
+      patientId: cleanPatientId,
+      uniquePatientId: payload.uniquePatientId,
+      patientName: payload.patientName,
+      patientEmail: payload.patientEmail,
+      patientPhotoURL: payload.patientPhotoURL,
+      doctorId: cleanDoctorId,
+      doctorName: payload.doctorName,
+      doctorSpecialization: payload.doctorSpecialization,
+      doctorClinic: payload.doctorClinic,
+      doctorRegNumber: payload.doctorRegNumber,
+      doctorPhotoURL: payload.doctorPhotoURL,
+      status: 'pending',
+      initiatedBy: 'patient',
+      requestNote: payload.requestNote,
+      createdAt: payload.createdAt,
+    };
   },
 
   async getConnectionRequestsForPatient(patientId: string): Promise<ConnectionRequest[]> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || patientId.startsWith('demo-')) {
+      return demoConnectionRequests.filter((r) => r.patientId === patientId);
+    }
     const q = query(
       collection(db, 'connection_requests'),
       where('patientId', '==', patientId)
@@ -478,7 +716,9 @@ export const dbService = {
   },
 
   async getConnectionRequestsForDoctor(doctorId: string): Promise<ConnectionRequest[]> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || doctorId.startsWith('demo-')) {
+      return demoConnectionRequests.filter((r) => r.doctorId === doctorId);
+    }
     const q = query(
       collection(db, 'connection_requests'),
       where('doctorId', '==', doctorId)
@@ -495,8 +735,8 @@ export const dbService = {
     patientId: string,
     callback: (requests: ConnectionRequest[]) => void
   ): () => void {
-    if (!db) {
-      console.warn('Firestore is not configured.');
+    if (!db || patientId.startsWith('demo-')) {
+      callback(demoConnectionRequests.filter((r) => r.patientId === patientId));
       return () => { };
     }
     const q = query(
@@ -523,8 +763,8 @@ export const dbService = {
     doctorId: string,
     callback: (requests: ConnectionRequest[]) => void
   ): () => void {
-    if (!db) {
-      console.warn('Firestore is not configured.');
+    if (!db || doctorId.startsWith('demo-')) {
+      callback(demoConnectionRequests.filter((r) => r.doctorId === doctorId));
       return () => { };
     }
     const q = query(
@@ -689,7 +929,7 @@ export const dbService = {
   },
 
   async getAuthorizedPatientsForDoctor(doctorId: string): Promise<PatientProfile[]> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || doctorId.startsWith('demo-')) return [demoPatientProfile];
     const patientsMap = new Map<string, PatientProfile>();
 
     // 1. Direct query on patients collection where authorizedDoctorIds array-contains doctorId
@@ -762,8 +1002,8 @@ export const dbService = {
     doctorId: string,
     callback: (patients: PatientProfile[]) => void
   ): () => void {
-    if (!db) {
-      console.warn('Firestore is not configured.');
+    if (!db || doctorId.startsWith('demo-')) {
+      callback([demoPatientProfile]);
       return () => {};
     }
 
@@ -816,7 +1056,9 @@ export const dbService = {
   },
 
   async getConsultationsForPatient(patientId: string): Promise<Consultation[]> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || patientId.startsWith('demo-')) {
+      return demoConsultations.filter((c) => c.patientId === patientId);
+    }
     const q = query(
       collection(db, 'consultations'),
       where('patientId', '==', patientId),
@@ -851,9 +1093,16 @@ export const dbService = {
 
   // --- Health Updates (Patient Confirmed Voice Updates) ---
   async saveHealthUpdate(update: HealthUpdate): Promise<void> {
-    if (!db) {
-      console.warn('[Diagnostics] saveHealthUpdate: Firestore is not configured');
-      throw new Error('Firestore is not configured.');
+    if (!db || update.patientId.startsWith('demo-')) {
+      const confirmedSummary = update.finalConfirmedSummary || update.structuredSummary?.patientFriendlyNote || update.rawTranscript;
+      demoHealthUpdates.unshift({
+        ...update,
+        isConfirmed: true,
+        status: 'confirmed',
+        finalConfirmedSummary: confirmedSummary,
+        confirmedAt: update.confirmedAt || new Date().toISOString(),
+      });
+      return;
     }
 
     const docPath = `health_updates/${update.id}`;
@@ -883,9 +1132,11 @@ export const dbService = {
   },
 
   async getPatientHealthUpdates(patientId: string, onlyConfirmed = false): Promise<HealthUpdate[]> {
-    if (!db) {
-      console.warn('[Diagnostics] getPatientHealthUpdates: Firestore is not configured');
-      throw new Error('Firestore is not configured.');
+    if (!db || patientId.startsWith('demo-')) {
+      const filtered = onlyConfirmed
+        ? demoHealthUpdates.filter((u) => u.patientId === patientId && (u.isConfirmed || u.status === 'confirmed'))
+        : demoHealthUpdates.filter((u) => u.patientId === patientId);
+      return filtered;
     }
     console.log(`[Diagnostics] Retrieving health updates for patientId: "${patientId}", onlyConfirmed: ${onlyConfirmed}`);
 
@@ -954,8 +1205,11 @@ export const dbService = {
     onlyConfirmed: boolean,
     callback: (updates: HealthUpdate[]) => void
   ): () => void {
-    if (!db) {
-      console.warn('Firestore is not configured.');
+    if (!db || patientId.startsWith('demo-')) {
+      const filtered = onlyConfirmed
+        ? demoHealthUpdates.filter((u) => u.patientId === patientId && (u.isConfirmed || u.status === 'confirmed'))
+        : demoHealthUpdates.filter((u) => u.patientId === patientId);
+      callback(filtered);
       return () => {};
     }
 
@@ -1003,7 +1257,6 @@ export const dbService = {
 
   // --- Medical Memory Timeline (Chronological Baseline + Voice Updates + Consultations) ---
   async getPatientTimeline(patientId: string): Promise<TimelineEntry[]> {
-    if (!db) throw new Error('Firestore is not configured.');
     console.log(`[Diagnostics] Building timeline for patientId: "${patientId}"`);
 
     // Use Promise.allSettled so that if consultations or updates encounter an issue, the other is not lost

@@ -2,8 +2,35 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-app: #f8fafc;
+  --bg-card: #ffffff;
+  --text-primary: #172033;
+  --text-secondary: #64748b;
+  --border-color: #e2e8f0;
+}
+
 @layer base {
+  html {
+    background-color: #f8fafc;
+    color: #172033;
+    color-scheme: light;
+  }
+
   body {
+    background-color: #f8fafc;
+    color: #172033;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Form controls default to clean light theme with #FFFFFF background */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    color: #172033;
+  }
+
+  ::placeholder {
+    color: #94a3b8;
   }
 }

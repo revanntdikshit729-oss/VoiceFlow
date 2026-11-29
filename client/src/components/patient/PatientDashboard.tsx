@@ -780,7 +780,7 @@ export const PatientDashboard: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
       {/* Patient Welcome Header & Unique Patient ID */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-teal-700 via-teal-800 to-emerald-950 text-white shadow-xl shadow-teal-950/20 relative overflow-hidden">
+      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-teal-700 via-teal-800 to-blue-800 text-white shadow-xl shadow-teal-900/10 relative overflow-hidden">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
           <div className="flex items-center gap-4 max-w-xl">
             <UserAvatar
@@ -844,10 +844,10 @@ export const PatientDashboard: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
         <div className="flex items-center gap-3">
           <div className={`p-2.5 rounded-xl ${connectedDoctors.length > 0
-              ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600'
-              : outgoingRequests.length > 0
-                ? 'bg-amber-50 dark:bg-amber-950 text-amber-600'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+            ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600'
+            : outgoingRequests.length > 0
+              ? 'bg-amber-50 dark:bg-amber-950 text-amber-600'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
             }`}>
             <UserCheck className="w-4 h-4" />
           </div>
@@ -1036,7 +1036,7 @@ export const PatientDashboard: React.FC = () => {
               id="patient-spoken-language-select"
               value={spokenLanguage}
               onChange={(e) => setSpokenLanguage(e.target.value as AppLanguage)}
-              className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:ring-2 focus:ring-teal-500 shadow-sm"
+              className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:ring-2 focus:ring-teal-500 shadow-sm"
             >
               {languageOptions.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -1107,7 +1107,7 @@ export const PatientDashboard: React.FC = () => {
                 onChange={(e) => setTranscript(e.target.value)}
                 placeholder={t.transcriptPlaceholder}
                 rows={3}
-                className="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm"
               />
 
               {transcript && interactionState !== 'listening' && (

@@ -107,9 +107,11 @@ export const VoiceNavigationProvider: React.FC<{ children: React.ReactNode }> = 
       const isDark = document.documentElement.classList.contains('dark');
       if (isDark) {
         document.documentElement.classList.remove('dark');
+        try { localStorage.setItem('voiceflow_theme', 'light'); } catch {}
         setFeedbackText('Switched to Light mode.');
       } else {
         document.documentElement.classList.add('dark');
+        try { localStorage.setItem('voiceflow_theme', 'dark'); } catch {}
         setFeedbackText('Switched to Dark mode.');
       }
       return;

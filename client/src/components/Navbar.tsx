@@ -18,7 +18,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setDarkMode }) => {
-  const { appUser, currentUser, doctorProfile, logout, isConfigured, appLanguage } = useAuth();
+  const { appUser, currentUser, doctorProfile, logout, isConfigured, isDemoMode, appLanguage } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const t = translations[appLanguage] || translations.en;
 
@@ -49,6 +49,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
               <span className="text-[10px] font-bold tracking-wide uppercase px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
                 v1.1
               </span>
+              {isDemoMode && (
+                <span className="text-[10px] font-extrabold tracking-wide uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                  Demo Mode
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:block">
               {t.tagline}
@@ -79,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
           </button>
 
           {/* User info & Logout */}
-          {currentUser && appUser ? (
+          {(currentUser || isDemoMode) && appUser ? (
             <div className="flex items-center gap-3 pl-2 border-l border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2 text-left">
                 <UserAvatar
@@ -92,12 +97,19 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
                   <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
                     {appUser.displayName}
                   </div>
-                  <div className="text-[10px] uppercase font-semibold text-slate-500 dark:text-slate-400">
-                    {appUser.role === 'doctor'
-                      ? doctorProfile?.isVerified
-                        ? t.doctorVerified
-                        : t.doctorPendingVerification
-                      : t.patientRoleTitle}
+                  <div className="text-[10px] uppercase font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                    <span>
+                      {appUser.role === 'doctor'
+                        ? doctorProfile?.isVerified
+                          ? t.doctorVerified
+                          : t.doctorPendingVerification
+                        : t.patientRoleTitle}
+                    </span>
+                    {isDemoMode && (
+                      <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                        Demo
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

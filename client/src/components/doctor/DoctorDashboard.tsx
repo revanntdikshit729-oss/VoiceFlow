@@ -1595,7 +1595,7 @@ export const DoctorDashboard: React.FC = () => {
                             setDoctorObservationsInput(found.clinicalObservations || '');
                           }
                         }}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none"
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none"
                       >
                         {historicalBriefs.map((b, i) => (
                           <option key={b.id} value={b.id}>
@@ -1609,7 +1609,7 @@ export const DoctorDashboard: React.FC = () => {
                     <select
                       value={comparisonTarget}
                       onChange={(e) => setComparisonTarget(e.target.value as any)}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none"
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none"
                     >
                       <option value="initial_baseline">Compare vs Initial Baseline</option>
                       <option value="previous_update">Compare vs Prior Update</option>
@@ -2502,7 +2502,7 @@ export const DoctorDashboard: React.FC = () => {
                 value={searchPatientId}
                 onChange={(e) => setSearchPatientId(e.target.value)}
                 placeholder={t.enterPatientIdPlaceholder}
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase font-mono"
+                className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase font-mono"
               />
               <button
                 type="submit"
