@@ -225,40 +225,61 @@ const demoConsultations: Consultation[] = [
   },
 ];
 
-const demoHealthUpdates: HealthUpdate[] = [
-  {
-    id: 'demo-update-001',
-    patientId: 'demo-patient-001',
-    consultationId: 'demo-consult-001',
-    baselineConsultationId: 'demo-consult-001',
-    rawTranscript: 'Bukhar pehle se kaafi kam hai, lekin cough abhi bhi halka sa ho raha hai.',
-    language: 'hinglish',
-    preferredLanguage: 'hinglish',
-    isConfirmed: true,
-    status: 'confirmed',
-    finalConfirmedSummary: 'Aapne bataya ki bukhar pehle se kam hua hai, lekin khansi abhi bhi ho rahi hai.',
-    structuredSummary: {
-      symptoms: [
-        { symptom: 'Fever', status: 'improved', severity: 'mild', notes: 'Bukhar pehle se kaafi kam hai' },
-        { symptom: 'Cough', status: 'persistent', severity: 'mild', notes: 'Halka sa cough ho raha hai' },
-      ],
-      generalWellbeing: 'Feeling slightly better compared to yesterday',
-      patientFriendlyNote: 'Aapne bataya ki bukhar pehle se kam hua hai, lekin khansi abhi bhi ho rahi hai.',
-      clinicalNote: 'Patient reports improvement in fever (mild/subsiding); mild persistent cough continuing.',
-      durationOrOnset: 'Day 2 of treatment',
-      medicationAdherenceReported: 'Taking Paracetamol and steam inhalation as advised',
-      comparisonWithBaseline: {
-        improvedSymptoms: ['Fever reduced - patient-reported'],
-        persistentSymptoms: ['Cough still continuing'],
-        newSymptoms: [],
-        patientReportedNotes: 'Patient-reported health changes compared to baseline',
+const getInitialDemoHealthUpdates = (): HealthUpdate[] => {
+  try {
+    const saved = localStorage.getItem('voiceflow_demo_health_updates');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // Ignore storage parse error
+  }
+  return [
+    {
+      id: 'demo-update-001',
+      patientId: 'demo-patient-001',
+      consultationId: 'demo-consult-001',
+      baselineConsultationId: 'demo-consult-001',
+      rawTranscript: 'Bukhar pehle se kaafi kam hai, lekin cough abhi bhi halka sa ho raha hai.',
+      language: 'hinglish',
+      preferredLanguage: 'hinglish',
+      isConfirmed: true,
+      status: 'confirmed',
+      finalConfirmedSummary: 'Aapne bataya ki bukhar pehle se kam hua hai, lekin khansi abhi bhi ho rahi hai.',
+      structuredSummary: {
+        symptoms: [
+          { symptom: 'Fever', status: 'improved', severity: 'mild', notes: 'Bukhar pehle se kaafi kam hai' },
+          { symptom: 'Cough', status: 'persistent', severity: 'mild', notes: 'Halka sa cough ho raha hai' },
+        ],
+        generalWellbeing: 'Feeling slightly better compared to yesterday',
+        patientFriendlyNote: 'Aapne bataya ki bukhar pehle se kam hua hai, lekin khansi abhi bhi ho rahi hai.',
+        clinicalNote: 'Patient reports improvement in fever (mild/subsiding); mild persistent cough continuing.',
+        durationOrOnset: 'Day 2 of treatment',
+        medicationAdherenceReported: 'Taking Paracetamol and steam inhalation as advised',
+        comparisonWithBaseline: {
+          improvedSymptoms: ['Fever reduced - patient-reported'],
+          persistentSymptoms: ['Cough still continuing'],
+          newSymptoms: [],
+          patientReportedNotes: 'Patient-reported health changes compared to baseline',
+        },
       },
+      correctionHistory: [],
+      confirmedAt: new Date(Date.now() - 1 * 86400000).toISOString(),
+      createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
     },
-    correctionHistory: [],
-    confirmedAt: new Date(Date.now() - 1 * 86400000).toISOString(),
-    createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
-  },
-];
+  ];
+};
+
+const demoHealthUpdates: HealthUpdate[] = getInitialDemoHealthUpdates();
+
+function persistDemoHealthUpdates() {
+  try {
+    localStorage.setItem('voiceflow_demo_health_updates', JSON.stringify(demoHealthUpdates));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 const demoConnectionRequests: ConnectionRequest[] = [
   {
@@ -576,8 +597,6 @@ export const dbService = {
     requestNote?: string;
     initiatedBy?: 'patient' | 'doctor';
   }): Promise<ConnectionRequest> {
-    if (!db) throw new Error('Firestore is not configured.');
-
     const cleanPatientId = params.patientId?.trim();
     const cleanDoctorId = params.doctorId?.trim();
 
@@ -606,6 +625,8 @@ export const dbService = {
       demoConnectionRequests.unshift(mockReq);
       return mockReq;
     }
+
+    if (!db) throw new Error('Firestore is not configured.');
 
     // Deterministic canonical requestId: ${patientId}_${doctorId}
     const requestId = `${cleanPatientId}_${cleanDoctorId}`;
@@ -790,6 +811,13 @@ export const dbService = {
     patientId: string,
     doctorId: string
   ): Promise<void> {
+    if (!db || patientId.startsWith('demo-') || doctorId.startsWith('demo-')) {
+      const idx = demoConnectionRequests.findIndex((r) => r.id === requestId);
+      if (idx !== -1) {
+        demoConnectionRequests[idx].status = status;
+      }
+      return;
+    }
     if (!db) throw new Error('Firestore is not configured.');
 
     const isAccepting = status === 'approved' || status === 'accepted';
@@ -850,6 +878,13 @@ export const dbService = {
 
   // --- Doctor-Patient Authorization Consent & Revocation ---
   async grantDoctorAccess(patientId: string, doctorId: string): Promise<void> {
+    if (!db || patientId.startsWith('demo-') || doctorId.startsWith('demo-')) {
+      if (!demoPatientProfile.authorizedDoctorIds) demoPatientProfile.authorizedDoctorIds = [];
+      if (!demoPatientProfile.authorizedDoctorIds.includes(doctorId)) {
+        demoPatientProfile.authorizedDoctorIds.push(doctorId);
+      }
+      return;
+    }
     if (!db) throw new Error('Firestore is not configured.');
     const batch = writeBatch(db);
 
@@ -877,6 +912,16 @@ export const dbService = {
   },
 
   async revokeDoctorAccess(patientId: string, doctorId: string, requestId?: string): Promise<void> {
+    if (!db || patientId.startsWith('demo-') || doctorId.startsWith('demo-')) {
+      if (demoPatientProfile.authorizedDoctorIds) {
+        demoPatientProfile.authorizedDoctorIds = demoPatientProfile.authorizedDoctorIds.filter((id) => id !== doctorId);
+      }
+      const req = demoConnectionRequests.find((r) => r.patientId === patientId && r.doctorId === doctorId);
+      if (req) {
+        req.status = 'revoked';
+      }
+      return;
+    }
     if (!db) throw new Error('Firestore is not configured.');
     const batch = writeBatch(db);
 
@@ -1081,7 +1126,7 @@ export const dbService = {
   },
 
   async getInitialBaselineConsultation(patientId: string): Promise<Consultation | null> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db && !patientId.startsWith('demo-')) return null;
     const all = await this.getConsultationsForPatient(patientId);
     // Find explicitly flagged initial baseline
     const baseline = all.find((c) => c.isInitialBaseline);
@@ -1102,6 +1147,7 @@ export const dbService = {
         finalConfirmedSummary: confirmedSummary,
         confirmedAt: update.confirmedAt || new Date().toISOString(),
       });
+      persistDemoHealthUpdates();
       return;
     }
 
@@ -1318,7 +1364,7 @@ export const dbService = {
 
   // --- Intelligent Health Change Briefs (Firestore Persistence & Review) ---
   async saveHealthChangeBrief(brief: HealthChangeBrief): Promise<void> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || brief.patientId.startsWith('demo-')) return;
     await setDoc(doc(db, 'health_change_briefs', brief.id), sanitizeForFirestore({
       ...brief,
       createdAtServer: serverTimestamp(),
@@ -1327,7 +1373,7 @@ export const dbService = {
   },
 
   async getHealthChangeBriefsForPatient(patientId: string): Promise<HealthChangeBrief[]> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || patientId.startsWith('demo-')) return [];
     const q = query(
       collection(db, 'health_change_briefs'),
       where('patientId', '==', patientId)
@@ -1338,7 +1384,7 @@ export const dbService = {
   },
 
   async getLatestHealthChangeBrief(patientId: string): Promise<HealthChangeBrief | null> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || patientId.startsWith('demo-')) return null;
     const all = await this.getHealthChangeBriefsForPatient(patientId);
     return all.length > 0 ? all[0] : null;
   },
@@ -1349,7 +1395,7 @@ export const dbService = {
     doctorName: string,
     observations?: string
   ): Promise<void> {
-    if (!db) throw new Error('Firestore is not configured.');
+    if (!db || briefId.startsWith('demo-')) return;
     await updateDoc(doc(db, 'health_change_briefs', briefId), {
       isReviewedByDoctor: true,
       clinicalObservations: observations?.trim() || '',

@@ -27,14 +27,13 @@ import {
   appLanguageToLocale,
 } from '../../i18n/translations';
 import { VoiceCommandAction, getSpokenFeedbackForIntent } from '../../services/voiceNavigation';
-import { getMissingFirebaseKeys } from '../../services/firebase';
 
 interface DualRoleAuthProps {
   onOpenSetupGuide: () => void;
 }
 
-export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) => {
-  const { login, loginDemoUser, signup, isConfigured, appLanguage, setAppLanguage } = useAuth();
+export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
+  const { login, signup, appLanguage, setAppLanguage } = useAuth();
   const t = translations[appLanguage] || translations.en;
   const roleLabels = getLocalizedRoleButtons(appLanguage);
   const { registerHandler, speakFeedback, toggleListening } = useVoiceNavigation();
@@ -57,8 +56,6 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
   // Status & Feedback
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  const missingKeys = getMissingFirebaseKeys();
 
   // App-Wide Voice Navigation Handler Registration
   useEffect(() => {
@@ -201,64 +198,6 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = ({ onOpenSetupGuide }) 
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
-      {/* Top Banner if Firebase configuration is missing */}
-      {!isConfigured && (
-        <div className="mb-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 shadow-sm">
-          <div className="flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-bold">Firebase Project voiceflow-f53b8 Active</p>
-              <p className="text-[11px] leading-relaxed">
-                Missing Web App keys: <code className="font-mono bg-amber-100 dark:bg-amber-900/60 px-1 py-0.5 rounded">{missingKeys.join(', ')}</code>.
-              </p>
-              <button
-                type="button"
-                onClick={onOpenSetupGuide}
-                className="text-teal-700 dark:text-teal-400 font-bold underline block mt-1"
-              >
-                {t.setupGuide} →
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Scaler Hackathon Zero-Key Quick Access Demo Card */}
-      <div className="mb-6 p-5 rounded-2xl bg-gradient-to-r from-teal-500/10 via-emerald-500/10 to-blue-500/10 dark:from-teal-950/40 dark:via-emerald-950/40 dark:to-blue-950/40 border border-teal-500/20 dark:border-teal-500/30 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-600 to-emerald-500 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-md">
-            ✨
-          </div>
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-sm text-slate-900 dark:text-white">Scaler Hackathon Demo Mode</span>
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                Ready to Evaluate
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              Test full voice capture, multilingual clinical AI extraction, and medical timeline sharing without configuring private API keys.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
-          <button
-            type="button"
-            onClick={() => loginDemoUser('patient')}
-            className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs shadow-md shadow-teal-600/20 transition-all text-center"
-          >
-            Enter as Patient
-          </button>
-          <button
-            type="button"
-            onClick={() => loginDemoUser('doctor')}
-            className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-md shadow-blue-600/20 transition-all text-center"
-          >
-            Enter as Doctor
-          </button>
-        </div>
-      </div>
-
       {/* ============================================================ */}
       {/* 1. WELCOME SCREEN: ROLE SELECTION CARDS                       */}
       {/* ============================================================ */}

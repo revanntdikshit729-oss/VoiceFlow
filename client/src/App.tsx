@@ -15,7 +15,7 @@ const MainContent: React.FC<{
   darkMode: boolean;
   setDarkMode: (val: boolean) => void;
 }> = ({ onOpenSetupGuide, darkMode, setDarkMode }) => {
-  const { currentUser, appUser, loading, appLanguage } = useAuth();
+  const { currentUser, appUser, isDemoMode, isConfigured, loading, appLanguage } = useAuth();
   const t = translations[appLanguage] || translations.en;
 
   if (loading) {
@@ -29,6 +29,32 @@ const MainContent: React.FC<{
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f8fafc] dark:bg-slate-950 text-[#172033] dark:text-slate-100 transition-colors">
+      {/* Non-blocking Demo / Offline Mode Banner */}
+      {Boolean(appUser) && (!isConfigured || isDemoMode) && (
+        <div className="bg-amber-500/10 border-b border-amber-500/20 text-amber-900 dark:text-amber-200 px-4 py-2 text-xs transition-colors">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-2 w-2 relative shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+              </span>
+              <span>
+                <strong>Demo / Offline Mode Active:</strong> External API keys (Firebase / Gemini) are unconfigured. Running locally with deterministic NLP and in-memory medical timeline. All core voice and clinical features are interactive.
+              </span>
+            </div>
+            {!isConfigured && (
+              <button
+                type="button"
+                onClick={onOpenSetupGuide}
+                className="underline font-bold text-amber-800 dark:text-amber-300 hover:text-amber-950 self-start sm:self-auto shrink-0"
+              >
+                Setup Guide
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <Navbar
         onOpenSetupGuide={onOpenSetupGuide}
         darkMode={darkMode}
@@ -36,7 +62,7 @@ const MainContent: React.FC<{
       />
 
       <main className="flex-1 pb-16">
-        {!currentUser || !appUser ? (
+        {(!currentUser && !isDemoMode) || !appUser ? (
           <DualRoleAuth onOpenSetupGuide={onOpenSetupGuide} />
         ) : appUser.role === 'doctor' ? (
           /* Enforce Doctor Dashboard strictly by authenticated role */

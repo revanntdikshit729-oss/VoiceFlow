@@ -41,67 +41,91 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const defaultDemoPatientUser: AppUser = {
+  uid: 'demo-patient-001',
+  email: 'demo.patient@voiceflow.ai',
+  displayName: 'Demo Patient',
+  role: 'patient',
+  preferredLanguage: 'hinglish',
+  createdAt: new Date().toISOString(),
+};
+
+const defaultDemoPatientProfile: PatientProfile = {
+  patientId: 'demo-patient-001',
+  uniquePatientId: 'VF-DEMO-001',
+  fullName: 'Demo Patient',
+  age: 32,
+  gender: 'Female',
+  preferredLanguage: 'hinglish',
+  phoneNumber: '+91 9876543210',
+  authorizedDoctorIds: ['demo-doctor-001'],
+  createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
+};
+
+const defaultDemoDoctorUser: AppUser = {
+  uid: 'demo-doctor-001',
+  email: 'dr.sharma@apollo.demo',
+  displayName: 'Dr. Priya Sharma',
+  role: 'doctor',
+  preferredLanguage: 'en-IN',
+  createdAt: new Date().toISOString(),
+};
+
+const defaultDemoDoctorProfile: DoctorProfile = {
+  doctorId: 'demo-doctor-001',
+  fullName: 'Dr. Priya Sharma',
+  specialization: 'General Medicine',
+  registrationNumber: 'MCI-9999',
+  clinicOrHospital: 'Apollo Hospitals',
+  qualifications: 'MBBS, MD (General Medicine)',
+  description: 'Senior Consultant Physician at Apollo Hospitals with 12+ years experience in clinical internal medicine.',
+  isVerified: true,
+  preferredLanguage: 'en-IN',
+  createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
-  const [appUser, setAppUser] = useState<AppUser | null>(null);
-  const [patientProfile, setPatientProfile] = useState<PatientProfile | null>(null);
-  const [doctorProfile, setDoctorProfile] = useState<DoctorProfile | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
-    return localStorage.getItem('voiceflow_demo_mode') === 'true';
-  });
   const isConfigured = isFirebaseConfigured();
+  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
+    return !isConfigured || localStorage.getItem('voiceflow_demo_mode') === 'true';
+  });
+  const [appUser, setAppUser] = useState<AppUser | null>(() => {
+    if (!isConfigured) {
+      const savedRole = (localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor') || 'patient';
+      return savedRole === 'doctor' ? defaultDemoDoctorUser : defaultDemoPatientUser;
+    }
+    return null;
+  });
+  const [patientProfile, setPatientProfile] = useState<PatientProfile | null>(() => {
+    if (!isConfigured) {
+      const savedRole = (localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor') || 'patient';
+      return savedRole === 'patient' ? defaultDemoPatientProfile : null;
+    }
+    return null;
+  });
+  const [doctorProfile, setDoctorProfile] = useState<DoctorProfile | null>(() => {
+    if (!isConfigured) {
+      const savedRole = (localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor') || 'patient';
+      return savedRole === 'doctor' ? defaultDemoDoctorProfile : null;
+    }
+    return null;
+  });
+  const [loading, setLoading] = useState<boolean>(() => {
+    return isConfigured && Boolean(auth);
+  });
 
   const loginDemoUser = (role: 'patient' | 'doctor') => {
     setIsDemoMode(true);
     localStorage.setItem('voiceflow_demo_mode', 'true');
     localStorage.setItem('voiceflow_demo_role', role);
     if (role === 'patient') {
-      const demoUser: AppUser = {
-        uid: 'demo-patient-001',
-        email: 'demo.patient@voiceflow.ai',
-        displayName: 'Demo Patient',
-        role: 'patient',
-        preferredLanguage: 'hinglish',
-        createdAt: new Date().toISOString(),
-      };
-      const demoProfile: PatientProfile = {
-        patientId: 'demo-patient-001',
-        uniquePatientId: 'VF-DEMO-001',
-        fullName: 'Demo Patient',
-        age: 32,
-        gender: 'Female',
-        preferredLanguage: 'hinglish',
-        phoneNumber: '+91 9876543210',
-        authorizedDoctorIds: ['demo-doctor-001'],
-        createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
-      };
-      setAppUser(demoUser);
-      setPatientProfile(demoProfile);
+      setAppUser(defaultDemoPatientUser);
+      setPatientProfile(defaultDemoPatientProfile);
       setDoctorProfile(null);
     } else {
-      const demoUser: AppUser = {
-        uid: 'demo-doctor-001',
-        email: 'dr.sharma@apollo.demo',
-        displayName: 'Dr. Priya Sharma',
-        role: 'doctor',
-        preferredLanguage: 'en-IN',
-        createdAt: new Date().toISOString(),
-      };
-      const demoProfile: DoctorProfile = {
-        doctorId: 'demo-doctor-001',
-        fullName: 'Dr. Priya Sharma',
-        specialization: 'General Medicine',
-        registrationNumber: 'MCI-9999',
-        clinicOrHospital: 'Apollo Hospitals',
-        qualifications: 'MBBS, MD (General Medicine)',
-        description: 'Senior Consultant Physician at Apollo Hospitals with 12+ years experience in clinical internal medicine.',
-        isVerified: true,
-        preferredLanguage: 'en-IN',
-        createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
-      };
-      setAppUser(demoUser);
-      setDoctorProfile(demoProfile);
+      setAppUser(defaultDemoDoctorUser);
+      setDoctorProfile(defaultDemoDoctorProfile);
       setPatientProfile(null);
     }
   };
@@ -169,13 +193,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const savedDemo = localStorage.getItem('voiceflow_demo_mode') === 'true';
     const savedRole = (localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor') || 'patient';
-    if (savedDemo) {
+
+    // If Firebase is not configured or uninitialized, activate Demo Mode immediately
+    if (!isConfigured || !auth) {
       loginDemoUser(savedRole);
       setLoading(false);
       return;
     }
 
-    if (!auth) {
+    if (savedDemo) {
+      loginDemoUser(savedRole);
       setLoading(false);
       return;
     }
@@ -196,7 +223,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, pass: string, expectedRole?: UserRole): Promise<AppUser> => {
-    if (!auth) throw new Error('Firebase Auth is not configured. Please add your Firebase configuration.');
+    if (!auth || !isConfigured) {
+      const role = expectedRole || (email.toLowerCase().includes('doc') ? 'doctor' : 'patient');
+      loginDemoUser(role);
+      return {
+        uid: role === 'doctor' ? 'demo-doctor-001' : 'demo-patient-001',
+        email: email || (role === 'doctor' ? 'dr.sharma@apollo.demo' : 'demo.patient@voiceflow.ai'),
+        displayName: role === 'doctor' ? 'Dr. Priya Sharma' : 'Demo Patient',
+        role,
+        preferredLanguage: 'hinglish',
+        createdAt: new Date().toISOString(),
+      };
+    }
+
     const cred = await signInWithEmailAndPassword(auth, email, pass);
     const profile = await loadUserProfile(cred.user.uid);
 
@@ -246,7 +285,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     clinicOrHospital?: string;
     consentGiven?: boolean;
   }): Promise<AppUser> => {
-    if (!auth) throw new Error('Firebase Auth is not configured. Please add your Firebase configuration.');
+    if (!auth || !isConfigured) {
+      loginDemoUser(role);
+      return {
+        uid: role === 'doctor' ? 'demo-doctor-001' : 'demo-patient-001',
+        email: email || (role === 'doctor' ? 'dr.sharma@apollo.demo' : 'demo.patient@voiceflow.ai'),
+        displayName: fullName || (role === 'doctor' ? 'Dr. Priya Sharma' : 'Demo Patient'),
+        role,
+        preferredLanguage,
+        createdAt: new Date().toISOString(),
+      };
+    }
 
     if (role === 'patient' && !consentGiven) {
       const err: any = new Error('Patient consent is required to register.');

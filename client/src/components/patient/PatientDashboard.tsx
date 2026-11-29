@@ -1196,6 +1196,19 @@ export const PatientDashboard: React.FC = () => {
                 </span>
               </div>
 
+              {/* Demo Mode Fallback Disclosure */}
+              {((currentSummary as any).demoNotice || (currentSummary as any).isDemoMode) && (
+                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-2.5 text-xs">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <span className="font-bold">Deterministic Local Demo Engine Active</span>
+                    <p className="text-[11px] leading-relaxed opacity-90">
+                      {(currentSummary as any).demoNotice || 'Generated using local clinical NLP rules because Gemini API key is not configured.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Spoken Confirmation Banner after Correction */}
               {currentSummary.spokenConfirmation && (
                 <div className="p-3.5 rounded-2xl bg-teal-50/90 dark:bg-teal-950/60 border border-teal-300 dark:border-teal-800 text-teal-900 dark:text-teal-100 flex items-center gap-2.5">

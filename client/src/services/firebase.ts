@@ -15,18 +15,38 @@ export const firebaseConfig = {
 
 export const getMissingFirebaseKeys = (): string[] => {
   const missing: string[] = [];
-  if (!firebaseConfig.apiKey) missing.push('VITE_FIREBASE_API_KEY');
-  if (!firebaseConfig.messagingSenderId) missing.push('VITE_FIREBASE_MESSAGING_SENDER_ID');
-  if (!firebaseConfig.appId) missing.push('VITE_FIREBASE_APP_ID');
+  const key = (firebaseConfig.apiKey || '').trim();
+  const msgSender = (firebaseConfig.messagingSenderId || '').trim();
+  const appId = (firebaseConfig.appId || '').trim();
+
+  if (!key || key === 'AIzaSy...' || key.includes('your_') || key.includes('placeholder')) {
+    missing.push('VITE_FIREBASE_API_KEY');
+  }
+  if (!msgSender || msgSender.includes('your_') || msgSender.includes('placeholder')) {
+    missing.push('VITE_FIREBASE_MESSAGING_SENDER_ID');
+  }
+  if (!appId || appId.includes('your_') || appId.includes('placeholder')) {
+    missing.push('VITE_FIREBASE_APP_ID');
+  }
   return missing;
 };
 
 export const isFirebaseConfigured = (): boolean => {
-  return Boolean(
-    firebaseConfig.apiKey &&
-    firebaseConfig.projectId &&
-    firebaseConfig.authDomain
-  );
+  const key = (firebaseConfig.apiKey || '').trim();
+  const project = (firebaseConfig.projectId || '').trim();
+  const domain = (firebaseConfig.authDomain || '').trim();
+
+  // If apiKey is empty, placeholder, or contains dummy text
+  if (!key || key === 'AIzaSy...' || key.includes('your_') || key.includes('placeholder')) {
+    return false;
+  }
+  if (!project || project.includes('your_') || project.includes('placeholder')) {
+    return false;
+  }
+  if (!domain || domain.includes('your_') || domain.includes('placeholder')) {
+    return false;
+  }
+  return true;
 };
 
 export const isStorageConfigured = (): boolean => {
@@ -50,13 +70,10 @@ if (isFirebaseConfigured()) {
     storage = getStorage(app);
     console.log('🔥 Firebase client initialized successfully for project:', firebaseConfig.projectId);
   } catch (error) {
-    console.error('Error initializing Firebase client SDK:', error);
+    console.warn('⚠️ Error initializing Firebase client SDK (activating Demo Mode):', error);
   }
 } else {
-  const missing = getMissingFirebaseKeys();
-  console.warn(
-    `⚠️ Firebase project '${firebaseConfig.projectId}' detected, but missing configuration keys: ${missing.join(', ')}. Set them in client/.env.`
-  );
+  console.info('ℹ️ Firebase configuration not provided or placeholders detected. VoiceFlow is active in Demo Mode.');
 }
 
 export { app, auth, db, storage };
