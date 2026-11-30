@@ -62,15 +62,15 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {/* Setup Guide Button if not configured */}
           {!isConfigured && (
             <button
               onClick={onOpenSetupGuide}
-              className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-200 transition-colors shadow-sm"
+              className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-200 transition-colors shadow-sm cursor-pointer active:scale-95"
             >
               <Settings className="w-3.5 h-3.5 animate-spin" style={{ animationDuration: '6s' }} />
-              {t.setupGuide}
+              <span className="hidden sm:inline">{t.setupGuide}</span>
             </button>
           )}
 
@@ -78,14 +78,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
           <button
             onClick={() => setDarkMode(!darkMode)}
             title="Toggle theme"
-            className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer active:scale-95"
           >
             {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-slate-600" />}
           </button>
 
           {/* User info & Logout */}
           {(currentUser || isDemoMode) && appUser ? (
-            <div className="flex items-center gap-3 pl-2 border-l border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-2 sm:gap-3 pl-2 border-l border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2 text-left">
                 <UserAvatar
                   photoURL={appUser.photoURL}
@@ -94,11 +94,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
                   size="sm"
                 />
                 <div className="hidden md:block">
-                  <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight max-w-[140px] lg:max-w-[200px] truncate">
                     {appUser.displayName}
                   </div>
                   <div className="text-[10px] uppercase font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                    <span>
+                    <span className="truncate max-w-[130px]">
                       {appUser.role === 'doctor'
                         ? doctorProfile?.isVerified
                           ? t.doctorVerified
@@ -106,7 +106,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
                         : t.patientRoleTitle}
                     </span>
                     {isDemoMode && (
-                      <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                      <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 shrink-0">
                         Demo
                       </span>
                     )}
@@ -118,7 +118,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
                 onClick={handleLogout}
                 disabled={isLoggingOut}
                 title={t.logout}
-                className="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                className="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer active:scale-95"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -126,7 +126,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
           ) : (
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                <User className="w-3.5 h-3.5" /> {t.signInRequired}
+                <User className="w-3.5 h-3.5" /> <span className="hidden xs:inline">{t.signInRequired}</span>
               </span>
             </div>
           )}

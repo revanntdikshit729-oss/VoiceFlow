@@ -80,13 +80,7 @@ export const PatientDashboard: React.FC = () => {
   const roleLabels = getLocalizedRoleButtons(appLanguage);
   const selectedLocale = appLanguageToLocale(appLanguage);
 
-  // Spoken Language (defaults to preferred interface language, patient can select another speaking language)
-  const [spokenLanguage, setSpokenLanguage] = useState<AppLanguage>(appLanguage);
-  const spokenLocale = appLanguageToLocale(spokenLanguage);
-
-  useEffect(() => {
-    setSpokenLanguage(appLanguage);
-  }, [appLanguage]);
+  // Spoken and interface language are unified: appLanguage (and selectedLocale) controls everything
 
   const [transcript, setTranscript] = useState('');
   const [activeRecognition, setActiveRecognition] = useState<any>(null);
@@ -270,7 +264,7 @@ export const PatientDashboard: React.FC = () => {
       setTranscript('');
       setInteractionState('listening');
 
-      const rec = speechService.startListening(spokenLocale, {
+      const rec = speechService.startListening(selectedLocale, {
         onResult: (text) => {
           setTranscript(text);
         },
@@ -299,7 +293,7 @@ export const PatientDashboard: React.FC = () => {
     try {
       const response = await apiService.processHealthUpdate({
         transcript: textToProcess.trim(),
-        language: spokenLocale,
+        language: selectedLocale,
         preferredLanguage: selectedLocale,
         baselineConsultation: initialBaseline,
         previousUpdates: confirmedUpdates.slice(0, 3),
@@ -386,7 +380,7 @@ export const PatientDashboard: React.FC = () => {
       setCorrectionRecognition(null);
     } else {
       setCorrectionTranscript('');
-      const rec = speechService.startListening(spokenLocale, {
+      const rec = speechService.startListening(selectedLocale, {
         onResult: (text) => {
           setCorrectionTranscript(text);
         },
@@ -408,7 +402,7 @@ export const PatientDashboard: React.FC = () => {
       const response = await apiService.correctHealthUpdate({
         originalSummary: currentSummary,
         correctionTranscript: correctionTranscript.trim(),
-        language: spokenLocale,
+        language: selectedLocale,
         preferredLanguage: selectedLocale,
       });
 
@@ -451,8 +445,8 @@ export const PatientDashboard: React.FC = () => {
         id: updateId,
         patientId: appUser.uid,
         rawTranscript: transcript.trim(),
-        originalLanguage: spokenLocale,
-        language: spokenLocale,
+        originalLanguage: selectedLocale,
+        language: selectedLocale,
         preferredLanguage: selectedLocale,
         finalConfirmedSummary: confirmedSummaryText,
         structuredSummary: currentSummary,
@@ -779,28 +773,26 @@ export const PatientDashboard: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
-      {/* Patient Welcome Header & Unique Patient ID */}
+      {/* Patient Welcome Header */}
       <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-teal-700 via-teal-800 to-blue-800 text-white shadow-xl shadow-teal-900/10 relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
-          <div className="flex items-center gap-4 max-w-xl">
-            <UserAvatar
-              photoURL={activePatientProfile?.photoURL || appUser?.photoURL}
-              name={activePatientProfile?.fullName || appUser?.displayName || 'Patient'}
-              role="patient"
-              size="xl"
-              className="ring-4 ring-white/20 shadow-lg shrink-0"
-            />
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-white/15 backdrop-blur text-[11px] font-semibold tracking-wide uppercase">
-                <Languages className="w-3.5 h-3.5" /> {t.patientBannerBadge}
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                {t.patientGreetingPrefix.replace(/,\s*$/, '')}, {activePatientProfile?.fullName || appUser?.displayName || 'Patient'}
-              </h1>
-              <p className="text-teal-100 text-xs sm:text-sm">
-                {t.patientBannerSubtitle}
-              </p>
+        <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 relative z-10">
+          <UserAvatar
+            photoURL={activePatientProfile?.photoURL || appUser?.photoURL}
+            name={activePatientProfile?.fullName || appUser?.displayName || 'Patient'}
+            role="patient"
+            size="xl"
+            className="ring-4 ring-white/20 shadow-lg shrink-0"
+          />
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-white/15 backdrop-blur text-[11px] font-semibold tracking-wide uppercase">
+              <Languages className="w-3.5 h-3.5" /> {t.patientBannerBadge}
             </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              {t.patientGreetingPrefix.replace(/,\s*$/, '')}, {activePatientProfile?.fullName || appUser?.displayName || 'Patient'}
+            </h1>
+            <p className="text-teal-100 text-xs sm:text-sm">
+              {t.patientBannerSubtitle}
+            </p>
           </div>
         </div>
 
@@ -897,10 +889,10 @@ export const PatientDashboard: React.FC = () => {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto scrollbar-none whitespace-nowrap flex-nowrap">
         <button
           onClick={() => setActiveTab('voice_update')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'voice_update'
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shrink-0 active:scale-95 ${activeTab === 'voice_update'
             ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
@@ -911,7 +903,7 @@ export const PatientDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('timeline')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'timeline'
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shrink-0 active:scale-95 ${activeTab === 'timeline'
             ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
@@ -923,7 +915,7 @@ export const PatientDashboard: React.FC = () => {
         {/* TAB 3: Find Doctors (Directory) */}
         <button
           onClick={() => setActiveTab('find_doctors')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'find_doctors'
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shrink-0 active:scale-95 ${activeTab === 'find_doctors'
             ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
@@ -935,7 +927,7 @@ export const PatientDashboard: React.FC = () => {
         {/* TAB 4: Connected Doctors */}
         <button
           onClick={() => setActiveTab('connected_doctors')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all relative cursor-pointer ${activeTab === 'connected_doctors' || activeTab === 'doctor_connections'
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all relative cursor-pointer shrink-0 active:scale-95 ${activeTab === 'connected_doctors' || activeTab === 'doctor_connections'
             ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
@@ -951,7 +943,7 @@ export const PatientDashboard: React.FC = () => {
 
         <button
           onClick={() => setActiveTab('profile')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'profile'
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shrink-0 active:scale-95 ${activeTab === 'profile'
             ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
@@ -1016,35 +1008,6 @@ export const PatientDashboard: React.FC = () => {
               </div>
             </div>
           )}
-
-          {/* Spoken Language (Voice Input) Selector */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400">
-                <Globe className="w-4 h-4" />
-              </div>
-              <div>
-                <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  {t.spokenLanguageSelectLabel}
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  {t.preferredSummaryLanguageLabel}: <strong className="text-teal-600 dark:text-teal-400 font-semibold">{languageOptions.find((l) => l.code === appLanguage)?.native} ({languageOptions.find((l) => l.code === appLanguage)?.label})</strong>
-                </span>
-              </div>
-            </div>
-            <select
-              id="patient-spoken-language-select"
-              value={spokenLanguage}
-              onChange={(e) => setSpokenLanguage(e.target.value as AppLanguage)}
-              className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:ring-2 focus:ring-teal-500 shadow-sm"
-            >
-              {languageOptions.map((opt) => (
-                <option key={opt.code} value={opt.code}>
-                  {opt.native} ({opt.label})
-                </option>
-              ))}
-            </select>
-          </div>
 
           {/* Voice-First Microphone Interface */}
           <div className="p-8 sm:p-10 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col items-center text-center space-y-6">
@@ -1370,7 +1333,7 @@ export const PatientDashboard: React.FC = () => {
 
                 {isCorrecting && (
                   <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 space-y-3">
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"
                         value={correctionTranscript}
@@ -1378,28 +1341,32 @@ export const PatientDashboard: React.FC = () => {
                         placeholder={t.correctionInputPlaceholder}
                         className="flex-1 p-2.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500"
                       />
-                      <button
-                        onClick={toggleCorrectionRecording}
-                        className={`p-2.5 rounded-xl transition-colors ${correctionRecognition
-                          ? 'bg-red-500 text-white'
-                          : 'bg-amber-500 text-white hover:bg-amber-600'
-                          }`}
-                        title={t.tapToRecordCorrection}
-                      >
-                        <Mic className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={handleApplyCorrection}
-                        disabled={isCorrectingWithAi || !correctionTranscript.trim()}
-                        className="px-4 py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs hover:bg-amber-700 transition-colors disabled:opacity-50 flex items-center gap-1.5"
-                      >
-                        {isCorrectingWithAi ? (
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Send className="w-3.5 h-3.5" />
-                        )}
-                        <span>{t.applyCorrectionBtn}</span>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={toggleCorrectionRecording}
+                          className={`p-2.5 rounded-xl transition-colors cursor-pointer active:scale-95 shrink-0 ${correctionRecognition
+                            ? 'bg-red-500 text-white'
+                            : 'bg-amber-500 text-white hover:bg-amber-600'
+                            }`}
+                          title={t.tapToRecordCorrection}
+                        >
+                          <Mic className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleApplyCorrection}
+                          disabled={isCorrectingWithAi || !correctionTranscript.trim()}
+                          className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs hover:bg-amber-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
+                        >
+                          {isCorrectingWithAi ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" />
+                          )}
+                          <span>{t.applyCorrectionBtn}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}

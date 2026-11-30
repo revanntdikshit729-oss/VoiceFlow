@@ -319,7 +319,16 @@ export const dbService = {
   },
 
   async updateUserPreferredLanguage(uid: string, role: UserRole, preferredLanguage: LanguageCode): Promise<void> {
-    if (!db) return;
+    if (!db || uid.startsWith('demo-') || uid === 'demo-user') {
+      if (role === 'doctor') {
+        demoDoctorUser.preferredLanguage = preferredLanguage;
+        demoDoctorProfile.preferredLanguage = preferredLanguage;
+      } else {
+        demoPatientUser.preferredLanguage = preferredLanguage;
+        demoPatientProfile.preferredLanguage = preferredLanguage;
+      }
+      return;
+    }
     try {
       await updateDoc(doc(db, 'users', uid), { preferredLanguage });
       const targetCol = role === 'doctor' ? 'doctors' : 'patients';

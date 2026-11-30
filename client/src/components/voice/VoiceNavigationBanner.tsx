@@ -17,7 +17,7 @@ export const VoiceNavigationBanner: React.FC = () => {
     <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none">
       {/* Visual Feedback Popup */}
       {(lastHeard || feedbackText || isListening) && (
-        <div className="pointer-events-auto max-w-sm sm:max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-teal-500/30 rounded-2xl p-3.5 shadow-2xl space-y-2 animate-fade-in text-xs">
+        <div className="pointer-events-auto max-w-[calc(100vw-2rem)] sm:max-w-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-teal-500/30 rounded-2xl p-3.5 shadow-2xl space-y-2 animate-fade-in text-xs">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className={`w-2.5 h-2.5 rounded-full ${isListening ? 'bg-red-500 animate-ping' : 'bg-teal-500'}`} />
@@ -58,7 +58,7 @@ export const VoiceNavigationBanner: React.FC = () => {
         type="button"
         onClick={() => toggleListening()}
         title={isListening ? t.voiceNavStopped : `${t.voiceNavListening} (${currentOpt?.native || 'English'})`}
-        className={`pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-full font-extrabold text-xs shadow-xl transition-all transform hover:scale-105 active:scale-95 ${
+        className={`pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-full font-extrabold text-xs shadow-xl transition-all transform hover:scale-105 active:scale-95 cursor-pointer ${
           isListening
             ? 'bg-red-600 hover:bg-red-700 text-white shadow-red-500/30 ring-4 ring-red-400/40 animate-pulse'
             : 'bg-teal-600 hover:bg-teal-700 text-white shadow-teal-500/30'

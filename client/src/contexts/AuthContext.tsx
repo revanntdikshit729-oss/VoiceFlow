@@ -119,13 +119,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsDemoMode(true);
     localStorage.setItem('voiceflow_demo_mode', 'true');
     localStorage.setItem('voiceflow_demo_role', role);
+    const chosenLocale = appLanguageToLocale(appLanguage);
     if (role === 'patient') {
-      setAppUser(defaultDemoPatientUser);
-      setPatientProfile(defaultDemoPatientProfile);
+      setAppUser({ ...defaultDemoPatientUser, preferredLanguage: chosenLocale });
+      setPatientProfile({ ...defaultDemoPatientProfile, preferredLanguage: chosenLocale });
       setDoctorProfile(null);
     } else {
-      setAppUser(defaultDemoDoctorUser);
-      setDoctorProfile(defaultDemoDoctorProfile);
+      setAppUser({ ...defaultDemoDoctorUser, preferredLanguage: chosenLocale });
+      setDoctorProfile({ ...defaultDemoDoctorProfile, preferredLanguage: chosenLocale });
       setPatientProfile(null);
     }
   };
@@ -142,9 +143,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const setAppLanguage = (lang: AppLanguage) => {
     setAppLanguageState(lang);
     localStorage.setItem('voiceflow_language', lang);
+    const locale = appLanguageToLocale(lang);
+    setAppUser((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
+    setPatientProfile((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
+    setDoctorProfile((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
     if (currentUser?.uid && appUser?.role) {
-      const locale = appLanguageToLocale(lang);
       dbService.updateUserPreferredLanguage(currentUser.uid, appUser.role, locale);
+    } else if (appUser?.role) {
+      dbService.updateUserPreferredLanguage('demo-user', appUser.role, locale);
     }
   };
 
@@ -153,6 +159,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const u = await dbService.getUserProfile(uid);
       setAppUser(u);
 
+      const savedLang = localStorage.getItem('voiceflow_language');
+      const currentChosenLang = savedLang ? languageCodeToAppLanguage(savedLang) : appLanguage;
+
       if (u?.role === 'patient') {
         const p = await dbService.getPatientProfile(uid);
         if (p && !p.uniquePatientId) {
@@ -160,21 +169,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         setPatientProfile(p);
         setDoctorProfile(null);
-        const pref = p?.preferredLanguage || u.preferredLanguage;
-        if (pref) {
-          const mappedLang = languageCodeToAppLanguage(pref);
-          setAppLanguageState(mappedLang);
-          localStorage.setItem('voiceflow_language', mappedLang);
+        if (currentChosenLang) {
+          const chosenLocale = appLanguageToLocale(currentChosenLang);
+          setAppLanguageState(currentChosenLang);
+          localStorage.setItem('voiceflow_language', currentChosenLang);
+          if (p && p.preferredLanguage !== chosenLocale) {
+            dbService.updateUserPreferredLanguage(uid, 'patient', chosenLocale);
+            p.preferredLanguage = chosenLocale;
+          }
         }
       } else if (u?.role === 'doctor') {
         const d = await dbService.getDoctorProfile(uid);
         setDoctorProfile(d);
         setPatientProfile(null);
-        const pref = d?.preferredLanguage || u.preferredLanguage;
-        if (pref) {
-          const mappedLang = languageCodeToAppLanguage(pref);
-          setAppLanguageState(mappedLang);
-          localStorage.setItem('voiceflow_language', mappedLang);
+        if (currentChosenLang) {
+          const chosenLocale = appLanguageToLocale(currentChosenLang);
+          setAppLanguageState(currentChosenLang);
+          localStorage.setItem('voiceflow_language', currentChosenLang);
+          if (d && d.preferredLanguage !== chosenLocale) {
+            dbService.updateUserPreferredLanguage(uid, 'doctor', chosenLocale);
+            d.preferredLanguage = chosenLocale;
+          }
         }
       }
       return u;

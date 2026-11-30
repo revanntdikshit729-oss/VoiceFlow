@@ -25,6 +25,7 @@ import {
   getLocalizedRoleButtons,
   AppLanguage,
   appLanguageToLocale,
+  languageCodeToAppLanguage,
 } from '../../i18n/translations';
 import { VoiceCommandAction, getSpokenFeedbackForIntent } from '../../services/voiceNavigation';
 
@@ -50,8 +51,10 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [specialization, setSpecialization] = useState('General Medicine');
   const [clinicOrHospital, setClinicOrHospital] = useState('Apollo Hospitals');
-  const [preferredSpeakingLang, setPreferredSpeakingLang] = useState<LanguageCode>('hinglish');
+  const [preferredSpeakingLang, setPreferredSpeakingLang] = useState<LanguageCode>(() => appLanguageToLocale(appLanguage));
   const [consentAccepted, setConsentAccepted] = useState(false);
+  const isDoctor = selectedRole === 'doctor';
+  const roleFocusRing = isDoctor ? 'focus:ring-blue-500' : 'focus:ring-teal-500';
 
   // Status & Feedback
   const [error, setError] = useState<string | null>(null);
@@ -240,7 +243,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                   </span>
                 </div>
               </div>
-              <div className="w-full sm:w-auto min-w-[240px]">
+              <div className="w-full sm:w-auto sm:min-w-[260px]">
                 <select
                   id="preferred-app-language-select"
                   value={appLanguage}
@@ -251,7 +254,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     const opt = languageOptions.find((l) => l.code === newLang);
                     speakFeedback(`Language set to ${opt?.label || newLang}`);
                   }}
-                  className="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500 focus:outline-none shadow-sm cursor-pointer"
+                  className="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500 focus:outline-none shadow-sm cursor-pointer transition-shadow"
                 >
                   {languageOptions.map((opt) => (
                     <option key={opt.code} value={opt.code} className="text-slate-900 dark:text-white">
@@ -264,9 +267,9 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
           </div>
 
           {/* Dual Role Choice Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {/* Doctor Portal Card */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl hover:shadow-2xl hover:border-blue-500/50 transition-all flex flex-col justify-between space-y-6 group">
+            <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl hover:shadow-2xl hover:border-blue-500/50 transition-all flex flex-col justify-between space-y-6 group h-full">
               <div className="space-y-4">
                 <div className="w-14 h-14 rounded-2xl bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center group-hover:scale-105 transition-transform shadow-md">
                   <Stethoscope className="w-7 h-7" />
@@ -293,7 +296,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     setSelectedRole('doctor');
                     setView('signin');
                   }}
-                  className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 group-hover:scale-[1.02]"
+                  className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 group-hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
                 >
                   <span>{roleLabels.doctor}</span>
                   <ChevronRight className="w-4 h-4" />
@@ -306,7 +309,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                       setSelectedRole('doctor');
                       setView('signin');
                     }}
-                    className="hover:text-blue-600 transition-colors"
+                    className="hover:text-blue-600 transition-colors cursor-pointer"
                   >
                     {t.signIn}
                   </button>
@@ -317,7 +320,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                       setSelectedRole('doctor');
                       setView('signup');
                     }}
-                    className="hover:text-blue-600 transition-colors"
+                    className="hover:text-blue-600 transition-colors cursor-pointer"
                   >
                     {t.createAccount}
                   </button>
@@ -326,7 +329,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
             </div>
 
             {/* Patient Portal Card */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl hover:shadow-2xl hover:border-teal-500/50 transition-all flex flex-col justify-between space-y-6 group">
+            <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl hover:shadow-2xl hover:border-teal-500/50 transition-all flex flex-col justify-between space-y-6 group h-full">
               <div className="space-y-4">
                 <div className="w-14 h-14 rounded-2xl bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 flex items-center justify-center group-hover:scale-105 transition-transform shadow-md">
                   <HeartPulse className="w-7 h-7" />
@@ -353,7 +356,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     setSelectedRole('patient');
                     setView('signin');
                   }}
-                  className="w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-teal-600/20 transition-all flex items-center justify-center gap-2 group-hover:scale-[1.02]"
+                  className="w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-teal-600/20 transition-all flex items-center justify-center gap-2 group-hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
                 >
                   <span>{roleLabels.patient}</span>
                   <ChevronRight className="w-4 h-4" />
@@ -366,7 +369,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                       setSelectedRole('patient');
                       setView('signin');
                     }}
-                    className="hover:text-teal-600 transition-colors"
+                    className="hover:text-teal-600 transition-colors cursor-pointer"
                   >
                     {t.signIn}
                   </button>
@@ -377,7 +380,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                       setSelectedRole('patient');
                       setView('signup');
                     }}
-                    className="hover:text-teal-600 transition-colors"
+                    className="hover:text-teal-600 transition-colors cursor-pointer"
                   >
                     {t.createAccount}
                   </button>
@@ -500,7 +503,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                           ? t.fullNamePlaceholderDoctor
                           : t.fullNamePlaceholderPatient
                       }
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className={`w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${roleFocusRing}`}
                     />
                   </div>
                 </div>
@@ -512,8 +515,12 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                   </label>
                   <select
                     value={preferredSpeakingLang}
-                    onChange={(e) => setPreferredSpeakingLang(e.target.value as LanguageCode)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer"
+                    onChange={(e) => {
+                      const newLocale = e.target.value as LanguageCode;
+                      setPreferredSpeakingLang(newLocale);
+                      setAppLanguage(languageCodeToAppLanguage(newLocale));
+                    }}
+                    className={`w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${roleFocusRing} cursor-pointer`}
                   >
                     {languageOptions.map((opt) => (
                       <option key={opt.code} value={opt.locale}>
@@ -604,7 +611,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t.emailPlaceholder}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className={`w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${roleFocusRing}`}
                 />
               </div>
             </div>
@@ -623,7 +630,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className={`w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${roleFocusRing}`}
                 />
               </div>
             </div>
@@ -643,7 +650,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    className={`w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${roleFocusRing}`}
                   />
                 </div>
               </div>
@@ -672,7 +679,7 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                 selectedRole === 'doctor'
                   ? 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/20'
                   : 'bg-teal-600 hover:bg-teal-700 shadow-teal-500/20'
-              } ${loading ? 'opacity-70 cursor-not-allowed' : 'hover:scale-[1.01]'}`}
+              } ${loading ? 'opacity-70 cursor-not-allowed' : 'hover:scale-[1.01] active:scale-[0.99] cursor-pointer'}`}
             >
               {loading ? (
                 <span>{t.authSubmitting}</span>
@@ -693,8 +700,8 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     setView('signup');
                     setError(null);
                   }}
-                  className={`font-bold underline ${
-                    selectedRole === 'doctor' ? 'text-blue-600' : 'text-teal-600'
+                  className={`font-bold underline cursor-pointer ${
+                    selectedRole === 'doctor' ? 'text-blue-600 hover:text-blue-700' : 'text-teal-600 hover:text-teal-700'
                   }`}
                 >
                   {t.createAccount}
@@ -709,8 +716,8 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     setView('signin');
                     setError(null);
                   }}
-                  className={`font-bold underline ${
-                    selectedRole === 'doctor' ? 'text-blue-600' : 'text-teal-600'
+                  className={`font-bold underline cursor-pointer ${
+                    selectedRole === 'doctor' ? 'text-blue-600 hover:text-blue-700' : 'text-teal-600 hover:text-teal-700'
                   }`}
                 >
                   {t.signIn}

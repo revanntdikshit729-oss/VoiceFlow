@@ -36,7 +36,7 @@ import { getSpokenFeedbackForIntent } from '../../services/voiceNavigation';
 import { dbService } from '../../services/db';
 import { apiService } from '../../services/api';
 import { speechService } from '../../services/speech';
-import { translations, languageOptions, getLocalizedRoleButtons, AppLanguage } from '../../i18n/translations';
+import { translations, languageOptions, getLocalizedRoleButtons, AppLanguage, appLanguageToLocale } from '../../i18n/translations';
 import {
   PatientProfile,
   Consultation,
@@ -74,9 +74,8 @@ export const DoctorDashboard: React.FC = () => {
   const [isRespondingPopup, setIsRespondingPopup] = useState(false);
   const [viewingPatientProfileRequest, setViewingPatientProfileRequest] = useState<ConnectionRequest | null>(null);
 
-  // Patient Medical Summary in Doctor's Preferred Language
-  const doctorPreferredLanguage = doctorProfile?.preferredLanguage || appLanguage || 'en';
-  const [summaryLanguage, setSummaryLanguage] = useState<string>(doctorPreferredLanguage);
+  // Patient Medical Summary & Briefs in Doctor's Unified Preferred Language
+  const doctorPreferredLanguage = appLanguageToLocale(appLanguage);
   const [translatedMedicalSummary, setTranslatedMedicalSummary] = useState<string | null>(null);
   const [loadingSummaryTranslation, setLoadingSummaryTranslation] = useState(false);
   const [translationFailed, setTranslationFailed] = useState(false);
@@ -105,7 +104,6 @@ export const DoctorDashboard: React.FC = () => {
   const [healthChangeBrief, setHealthChangeBrief] = useState<HealthChangeBrief | null>(null);
   const [historicalBriefs, setHistoricalBriefs] = useState<HealthChangeBrief[]>([]);
   const [generatingBrief, setGeneratingBrief] = useState(false);
-  const [briefLanguage, setBriefLanguage] = useState<string>(doctorProfile?.preferredLanguage || appLanguage || 'en');
   const [comparisonTarget, setComparisonTarget] = useState<'initial_baseline' | 'previous_update'>('initial_baseline');
 
   // Side-by-Side Verification Modal
@@ -161,13 +159,6 @@ export const DoctorDashboard: React.FC = () => {
   useEffect(() => {
     loadDoctorData();
   }, [appUser?.uid]);
-
-  // Sync language preferences when doctor profile or app language updates
-  useEffect(() => {
-    const docLang = doctorProfile?.preferredLanguage || appLanguage || 'en';
-    setSummaryLanguage(docLang);
-    setBriefLanguage(docLang);
-  }, [doctorProfile?.preferredLanguage, appLanguage]);
 
   // Real-time Firestore subscription to doctor's connection requests
   useEffect(() => {
@@ -239,9 +230,6 @@ export const DoctorDashboard: React.FC = () => {
 
       // Close popup modal
       setActivePopupRequest(null);
-      const docLang = doctorProfile?.preferredLanguage || appLanguage || 'en';
-      setSummaryLanguage(docLang);
-      setBriefLanguage(docLang);
       speakFeedback(`Connection accepted for ${request.patientName}. Medical summary ready in your preferred language.`);
     } catch (err: any) {
       console.error('Failed to accept connection request:', err);
@@ -339,7 +327,7 @@ export const DoctorDashboard: React.FC = () => {
     } else {
       if (!translatedMedicalSummary) return;
       setIsSpeakingSummary(true);
-      speechService.speak(translatedMedicalSummary, summaryLanguage as any, () => {
+      speechService.speak(translatedMedicalSummary, doctorPreferredLanguage as any, () => {
         setIsSpeakingSummary(false);
       });
     }
@@ -412,7 +400,7 @@ export const DoctorDashboard: React.FC = () => {
       }
       if (action.intent === 'CONFIRM_UPDATE' || action.doctorAction === 'save_consultation') {
         if (showConsultModal) {
-          handleSaveConsultation({ preventDefault: () => {} } as any);
+          handleSaveConsultation({ preventDefault: () => { } } as any);
           speakFeedback(getSpokenFeedbackForIntent('CONFIRM_UPDATE', appLanguage));
           return true;
         }
@@ -482,7 +470,7 @@ export const DoctorDashboard: React.FC = () => {
         setHistoricalBriefs(briefs);
 
         // Load translated medical summary in doctor's preferred language immediately
-        loadTranslatedMedicalSummary(selectedPatient, summaryLanguage, cList, uList);
+        loadTranslatedMedicalSummary(selectedPatient, doctorPreferredLanguage, cList, uList);
 
         if (briefs.length > 0) {
           setHealthChangeBrief(briefs[0]);
@@ -492,7 +480,7 @@ export const DoctorDashboard: React.FC = () => {
           setDoctorObservationsInput('');
           // If updates exist, trigger initial generation
           if (uList.length > 0) {
-            triggerGenerateHealthChangeBrief(selectedPatient.patientId, baseline, uList, 'initial_baseline', summaryLanguage);
+            triggerGenerateHealthChangeBrief(selectedPatient.patientId, baseline, uList, 'initial_baseline', doctorPreferredLanguage);
           }
         }
       } catch (err) {
@@ -533,20 +521,23 @@ export const DoctorDashboard: React.FC = () => {
 
         // Auto-translate latest update into doctor's preferred language
         if (newUpdates.length > 0) {
-          loadTranslatedMedicalSummary(selectedPatient, summaryLanguage, consultations, newUpdates);
+          loadTranslatedMedicalSummary(selectedPatient, doctorPreferredLanguage, consultations, newUpdates);
         }
       }
     );
 
     return () => unsubscribe();
-  }, [selectedPatient?.patientId, summaryLanguage, consultations]);
+  }, [selectedPatient?.patientId, doctorPreferredLanguage, consultations]);
 
-  // Re-translate medical summary when doctor changes summaryLanguage
+  // Re-translate medical summary and regenerate brief when doctor changes appLanguage
   useEffect(() => {
     if (selectedPatient && (consultations.length > 0 || confirmedUpdates.length > 0)) {
-      loadTranslatedMedicalSummary(selectedPatient, summaryLanguage, consultations, confirmedUpdates);
+      loadTranslatedMedicalSummary(selectedPatient, doctorPreferredLanguage, consultations, confirmedUpdates);
+      if (confirmedUpdates.length > 0) {
+        triggerGenerateHealthChangeBrief(selectedPatient.patientId, initialBaseline, confirmedUpdates, comparisonTarget, doctorPreferredLanguage);
+      }
     }
-  }, [summaryLanguage]);
+  }, [appLanguage]);
 
   // Helper to build payload and generate Intelligent Health Change Brief
   const triggerGenerateHealthChangeBrief = async (
@@ -686,7 +677,7 @@ export const DoctorDashboard: React.FC = () => {
       initialBaseline,
       confirmedUpdates,
       comparisonTarget,
-      briefLanguage
+      doctorPreferredLanguage
     );
   };
 
@@ -823,9 +814,6 @@ export const DoctorDashboard: React.FC = () => {
           setSelectedPatient(fallbackPatient);
         }
 
-        const docLang = doctorProfile?.preferredLanguage || appLanguage || 'en';
-        setSummaryLanguage(docLang);
-        setBriefLanguage(docLang);
         speakFeedback(`Connection accepted for ${request.patientName}. Medical summary ready in your preferred language.`);
       }
     } catch (err: any) {
@@ -902,7 +890,7 @@ export const DoctorDashboard: React.FC = () => {
           baseline || newConsult,
           confirmedUpdates,
           comparisonTarget,
-          briefLanguage
+          doctorPreferredLanguage
         );
       }
     } catch (err: any) {
@@ -917,7 +905,7 @@ export const DoctorDashboard: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Doctor Header Banner */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-900 text-white shadow-xl shadow-blue-950/20">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4">
           <UserAvatar
             photoURL={doctorProfile?.photoURL || appUser?.photoURL}
             name={doctorProfile?.fullName || appUser?.displayName || 'Dr. Practitioner'}
@@ -926,7 +914,7 @@ export const DoctorDashboard: React.FC = () => {
             className="ring-4 ring-white/20 shadow-lg shrink-0"
           />
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
               {doctorProfile?.isVerified ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/30 border border-emerald-400/30 text-[11px] font-bold uppercase tracking-wider text-emerald-200">
                   <Award className="w-3.5 h-3.5 text-emerald-300" />
@@ -996,11 +984,10 @@ export const DoctorDashboard: React.FC = () => {
             <div>
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>Incoming Patient Requests</span>
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-black ${
-                  pendingRequests.length > 0
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-black ${pendingRequests.length > 0
                     ? 'bg-amber-500 text-white animate-pulse'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                }`}>
+                  }`}>
                   {pendingRequests.length} Pending
                 </span>
               </h3>
@@ -1105,10 +1092,10 @@ export const DoctorDashboard: React.FC = () => {
                 setSearchError(null);
                 setConnectSuccessMsg(null);
               }}
-              className="text-xs text-blue-600 dark:text-blue-400 font-bold hover:underline flex items-center gap-1"
+              className="text-xs text-blue-600 dark:text-blue-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>{t.addSymptomBtn}</span>
+              <span>{t.connectPatientBtn || 'Add Patient'}</span>
             </button>
           </div>
 
@@ -1116,31 +1103,28 @@ export const DoctorDashboard: React.FC = () => {
           <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs">
             <button
               onClick={() => setPatientTab('approved')}
-              className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${
-                patientTab === 'approved'
+              className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${patientTab === 'approved'
                   ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
                   : 'text-slate-600 dark:text-slate-400'
-              }`}
+                }`}
             >
               {t.tabApproved} ({authorizedPatients.length})
             </button>
             <button
               onClick={() => setPatientTab('pending')}
-              className={`flex-1 py-1.5 rounded-lg font-bold transition-all relative ${
-                patientTab === 'pending'
+              className={`flex-1 py-1.5 rounded-lg font-bold transition-all relative ${patientTab === 'pending'
                   ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
                   : 'text-slate-600 dark:text-slate-400'
-              }`}
+                }`}
             >
               {t.tabPending} ({pendingRequests.length})
             </button>
             <button
               onClick={() => setPatientTab('rejected_revoked')}
-              className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${
-                patientTab === 'rejected_revoked'
+              className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${patientTab === 'rejected_revoked'
                   ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
                   : 'text-slate-600 dark:text-slate-400'
-              }`}
+                }`}
             >
               {t.tabRejectedRevoked} ({rejectedOrRevokedRequests.length})
             </button>
@@ -1168,11 +1152,10 @@ export const DoctorDashboard: React.FC = () => {
                     <button
                       key={p.patientId}
                       onClick={() => setSelectedPatient(p)}
-                      className={`w-full text-left p-3.5 rounded-2xl border transition-all ${
-                        isSelected
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-all ${isSelected
                           ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 ring-2 ring-blue-500/20'
                           : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/40 dark:bg-slate-950/40'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-3">
                         <UserAvatar photoURL={p.photoURL} name={p.fullName} role="patient" size="sm" />
@@ -1346,7 +1329,7 @@ export const DoctorDashboard: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-xs text-slate-500">
-                      Preferred Language: <strong className="capitalize">{selectedPatient.preferredLanguage || 'Hinglish'}</strong> • Doctor View: <strong className="text-teal-600 dark:text-teal-400 capitalize">{languageOptions.find((o) => o.code === summaryLanguage)?.label || summaryLanguage}</strong> • Connection: <strong className="text-emerald-600">Consent Verified</strong>
+                      Preferred Language: <strong className="capitalize">{selectedPatient.preferredLanguage || 'Hinglish'}</strong> • Doctor View: <strong className="text-teal-600 dark:text-teal-400 capitalize">{languageOptions.find((o) => o.code === appLanguage)?.label || appLanguage}</strong> • Connection: <strong className="text-emerald-600">Consent Verified</strong>
                     </p>
                   </div>
                 </div>
@@ -1387,42 +1370,27 @@ export const DoctorDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Controls: Language Selector, Audio Playback, Refresh */}
+                  {/* Controls: Active Language Indicator, Audio Playback, Refresh */}
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700">
+                    <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
                       <Globe className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                      <select
-                        value={summaryLanguage}
-                        onChange={(e) => {
-                          const newLang = e.target.value;
-                          setSummaryLanguage(newLang);
-                        }}
-                        className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
-                        title="Select Language for Medical Summary"
-                      >
-                        {languageOptions.map((opt) => (
-                          <option key={opt.code} value={opt.code} className="text-slate-900 bg-white">
-                            {opt.native} ({opt.label})
-                          </option>
-                        ))}
-                      </select>
+                      <span>{languageOptions.find((o) => o.code === appLanguage)?.native || appLanguage}</span>
                     </div>
 
                     <button
                       onClick={toggleSpeakSummary}
                       disabled={!translatedMedicalSummary || loadingSummaryTranslation}
-                      className={`p-2 rounded-xl border transition-all cursor-pointer ${
-                        isSpeakingSummary
+                      className={`p-2 rounded-xl border transition-all cursor-pointer ${isSpeakingSummary
                           ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 animate-pulse'
                           : 'bg-slate-50 text-slate-700 dark:bg-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                      }`}
+                        }`}
                       title={isSpeakingSummary ? 'Stop Audio' : 'Listen to Medical Summary'}
                     >
                       {isSpeakingSummary ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                     </button>
 
                     <button
-                      onClick={() => loadTranslatedMedicalSummary(selectedPatient, summaryLanguage, consultations, confirmedUpdates)}
+                      onClick={() => loadTranslatedMedicalSummary(selectedPatient, doctorPreferredLanguage, consultations, confirmedUpdates)}
                       disabled={loadingSummaryTranslation}
                       className="p-2 rounded-xl bg-slate-50 text-slate-700 dark:bg-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                       title="Refresh Translation"
@@ -1437,7 +1405,7 @@ export const DoctorDashboard: React.FC = () => {
                   <div className="py-8 text-center text-xs text-teal-600 space-y-2">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto text-teal-600" />
                     <p className="font-bold">
-                      Translating patient medical summary into {languageOptions.find((o) => o.code === summaryLanguage)?.label || summaryLanguage}...
+                      Translating patient medical summary into {languageOptions.find((o) => o.code === appLanguage)?.label || appLanguage}...
                     </p>
                   </div>
                 ) : translatedMedicalSummary ? (
@@ -1615,22 +1583,11 @@ export const DoctorDashboard: React.FC = () => {
                       <option value="previous_update">Compare vs Prior Update</option>
                     </select>
 
-                    {/* Brief Language Selector with all 13 Indian Languages */}
-                    <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700">
+                    {/* Active Unified Language Indicator */}
+                    <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
                       <Globe className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                       <span className="text-slate-500 text-[11px] hidden sm:inline">Brief Lang:</span>
-                      <select
-                        value={briefLanguage}
-                        onChange={(e) => setBriefLanguage(e.target.value)}
-                        className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
-                        title="Select Language for Health Change Brief"
-                      >
-                        {languageOptions.map((opt) => (
-                          <option key={opt.code} value={opt.code} className="text-slate-900 bg-white">
-                            {opt.native} ({opt.label})
-                          </option>
-                        ))}
-                      </select>
+                      <span>{languageOptions.find((o) => o.code === appLanguage)?.native || appLanguage}</span>
                     </div>
 
                     {/* Regenerate Action */}
@@ -2037,40 +1994,37 @@ export const DoctorDashboard: React.FC = () => {
                         <div key={entry.id} className="relative group">
                           {/* Node dot */}
                           <div
-                            className={`absolute -left-[27px] top-4 w-4 h-4 rounded-full border-2 border-white dark:border-slate-900 ${
-                              isBaseline
+                            className={`absolute -left-[27px] top-4 w-4 h-4 rounded-full border-2 border-white dark:border-slate-900 ${isBaseline
                                 ? 'bg-blue-600 ring-4 ring-blue-500/20'
                                 : isConsult
-                                ? 'bg-indigo-600'
-                                : 'bg-teal-500'
-                            }`}
+                                  ? 'bg-indigo-600'
+                                  : 'bg-teal-500'
+                              }`}
                           />
 
                           <div
-                            className={`p-5 rounded-2xl border shadow-sm space-y-3 ${
-                              isBaseline
+                            className={`p-5 rounded-2xl border shadow-sm space-y-3 ${isBaseline
                                 ? 'bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/60'
                                 : isConsult
-                                ? 'bg-indigo-50/40 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-900/50'
-                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
-                            }`}
+                                  ? 'bg-indigo-50/40 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-900/50'
+                                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                              }`}
                           >
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800/80">
                               <div className="flex items-center gap-2">
                                 <span
-                                  className={`text-[10px] uppercase font-extrabold px-2.5 py-0.5 rounded-full ${
-                                    isBaseline
+                                  className={`text-[10px] uppercase font-extrabold px-2.5 py-0.5 rounded-full ${isBaseline
                                       ? 'bg-blue-600 text-white'
                                       : isConsult
-                                      ? 'bg-indigo-600 text-white'
-                                      : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-200'
-                                  }`}
+                                        ? 'bg-indigo-600 text-white'
+                                        : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-200'
+                                    }`}
                                 >
                                   {isBaseline
                                     ? 'Initial Medical Baseline (Doctor Approved)'
                                     : isConsult
-                                    ? 'Doctor Consultation'
-                                    : 'Patient Voice Update'}
+                                      ? 'Doctor Consultation'
+                                      : 'Patient Voice Update'}
                                 </span>
                                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                                   {entry.authorName}
@@ -2652,18 +2606,18 @@ export const DoctorDashboard: React.FC = () => {
                   </div>
 
                   {baselineSymptoms.map((bs, i) => (
-                    <div key={i} className="flex gap-2 items-center">
+                    <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
                       <input
                         type="text"
                         placeholder="Symptom (e.g. Fever)"
                         value={bs.symptom}
                         onChange={(e) => updateSymptomRow(i, 'symptom', e.target.value)}
-                        className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+                        className="sm:col-span-4 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                       />
                       <select
                         value={bs.severity}
                         onChange={(e) => updateSymptomRow(i, 'severity', e.target.value)}
-                        className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+                        className="sm:col-span-3 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none cursor-pointer"
                       >
                         <option value="mild">Mild</option>
                         <option value="moderate">Moderate</option>
@@ -2674,16 +2628,19 @@ export const DoctorDashboard: React.FC = () => {
                         placeholder="Notes (e.g. 101.5F)"
                         value={bs.notes}
                         onChange={(e) => updateSymptomRow(i, 'notes', e.target.value)}
-                        className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+                        className="sm:col-span-4 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                       />
-                      {baselineSymptoms.length > 1 && (
+                      {baselineSymptoms.length > 1 ? (
                         <button
                           type="button"
                           onClick={() => removeSymptomRow(i)}
-                          className="text-red-500 font-bold px-1.5 hover:bg-red-50 rounded"
+                          className="sm:col-span-1 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 font-bold p-1 rounded-lg text-center cursor-pointer transition-colors"
+                          title="Remove Symptom"
                         >
                           ×
                         </button>
+                      ) : (
+                        <div className="hidden sm:block sm:col-span-1" />
                       )}
                     </div>
                   ))}
@@ -2835,11 +2792,10 @@ export const DoctorDashboard: React.FC = () => {
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 font-semibold">Verification Status:</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                  doctorProfile?.isVerified
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${doctorProfile?.isVerified
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                }`}>
+                  }`}>
                   {doctorProfile?.isVerified ? 'Verified Practitioner' : 'Pending Verification'}
                 </span>
               </div>
@@ -2862,8 +2818,9 @@ export const DoctorDashboard: React.FC = () => {
                 onChange={async (e) => {
                   const newLang = e.target.value as AppLanguage;
                   setAppLanguage(newLang);
+                  const newLocale = appLanguageToLocale(newLang);
                   if (appUser?.uid) {
-                    await dbService.updateUserPreferredLanguage(appUser.uid, 'doctor', newLang as any);
+                    await dbService.updateUserPreferredLanguage(appUser.uid, 'doctor', newLocale);
                   }
                   const opt = languageOptions.find((l) => l.code === newLang);
                   speakFeedback(`Interface language updated to ${opt?.label || newLang}`);
