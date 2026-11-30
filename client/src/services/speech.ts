@@ -115,7 +115,7 @@ export const speechService = {
   },
 
   // Picks the most natural, human-sounding voice available on the device for the given language
-  getBestVoice(language: LanguageCode, text: string): SpeechSynthesisVoice | null {
+  getBestVoice(language: LanguageCode, text: string, strict = false): SpeechSynthesisVoice | null {
     if (!this.isSynthesisSupported()) return null;
     const voices = window.speechSynthesis.getVoices();
     if (!voices || voices.length === 0) return null;
@@ -137,6 +137,7 @@ export const speechService = {
         (v) => (v.lang === 'bn-IN' || v.lang.startsWith('bn')) && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Bashkar'))
       ) || voices.find((v) => v.lang.startsWith('bn'));
       if (bnVoice) return bnVoice;
+      if (strict) return null;
     }
 
     // 2. Tamil
@@ -145,6 +146,7 @@ export const speechService = {
         (v) => (v.lang === 'ta-IN' || v.lang.startsWith('ta')) && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Valluvar'))
       ) || voices.find((v) => v.lang.startsWith('ta'));
       if (taVoice) return taVoice;
+      if (strict) return null;
     }
 
     // 3. Telugu
@@ -153,6 +155,7 @@ export const speechService = {
         (v) => (v.lang === 'te-IN' || v.lang.startsWith('te')) && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Mohan'))
       ) || voices.find((v) => v.lang.startsWith('te'));
       if (teVoice) return teVoice;
+      if (strict) return null;
     }
 
     // 4. Marathi
@@ -161,9 +164,10 @@ export const speechService = {
         (v) => (v.lang === 'mr-IN' || v.lang.startsWith('mr')) && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Aarohi'))
       ) || voices.find((v) => v.lang.startsWith('mr'));
       if (mrVoice) return mrVoice;
-      // Marathi fallback to Hindi Devanagari voice
+      // Marathi fallback to Hindi Devanagari voice (same script)
       const hiVoice = voices.find((v) => v.lang.startsWith('hi'));
       if (hiVoice) return hiVoice;
+      if (strict) return null;
     }
 
     // 5. Gujarati
@@ -172,6 +176,7 @@ export const speechService = {
         (v) => (v.lang === 'gu-IN' || v.lang.startsWith('gu')) && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Dhwani'))
       ) || voices.find((v) => v.lang.startsWith('gu'));
       if (guVoice) return guVoice;
+      if (strict) return null;
     }
 
     // 6. Kannada
@@ -180,6 +185,7 @@ export const speechService = {
         (v) => (v.lang === 'kn-IN' || v.lang.startsWith('kn')) && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Gagan'))
       ) || voices.find((v) => v.lang.startsWith('kn'));
       if (knVoice) return knVoice;
+      if (strict) return null;
     }
 
     // 7. Malayalam
@@ -188,6 +194,7 @@ export const speechService = {
         (v) => (v.lang === 'ml-IN' || v.lang.startsWith('ml')) && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Midhun'))
       ) || voices.find((v) => v.lang.startsWith('ml'));
       if (mlVoice) return mlVoice;
+      if (strict) return null;
     }
 
     // 8. Punjabi
@@ -196,6 +203,7 @@ export const speechService = {
         (v) => (v.lang === 'pa-IN' || v.lang.startsWith('pa')) && (v.name.includes('Natural') || v.name.includes('Google'))
       ) || voices.find((v) => v.lang.startsWith('pa'));
       if (paVoice) return paVoice;
+      if (strict) return null;
     }
 
     // 9. Odia
@@ -204,6 +212,7 @@ export const speechService = {
         (v) => (v.lang === 'or-IN' || v.lang.startsWith('or')) && (v.name.includes('Natural') || v.name.includes('Google'))
       ) || voices.find((v) => v.lang.startsWith('or'));
       if (orVoice) return orVoice;
+      if (strict) return null;
     }
 
     // 10. Hindi
@@ -212,6 +221,7 @@ export const speechService = {
         (v) => (v.lang === 'hi-IN' || v.lang.startsWith('hi')) && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Swara') || v.name.includes('Madhur'))
       ) || voices.find((v) => v.lang === 'hi-IN' || v.lang.startsWith('hi'));
       if (naturalHindi) return naturalHindi;
+      if (strict && language === 'hi-IN') return null;
     }
 
     // 11. Hinglish
@@ -222,18 +232,22 @@ export const speechService = {
       if (naturalIndianEng) return naturalIndianEng;
     }
 
-    // 12. Indian English fallback
+    // 12. Indian English
     const indEng = voices.find((v) => v.lang === 'en-IN');
     if (indEng) return indEng;
 
-    // 13. System default English voice
-    return voices.find((v) => v.lang.startsWith('en')) || voices[0] || null;
+    // 13. System default English voice (only for English/Hinglish or non-strict)
+    if (!strict || language === 'en-IN' || language === 'hinglish') {
+      return voices.find((v) => v.lang.startsWith('en')) || voices[0] || null;
+    }
+
+    return null;
   },
 
   // Checks whether a native TTS voice is installed on this device for the requested language
   isVoiceAvailableForLanguage(language: LanguageCode, text?: string): boolean {
     if (!this.isSynthesisSupported()) return false;
-    const voice = this.getBestVoice(language, text || '');
+    const voice = this.getBestVoice(language, text || '', true);
     if (!voice) return false;
 
     const localePrefix = language.split('-')[0];
@@ -241,9 +255,15 @@ export const speechService = {
     return voice.lang.toLowerCase().startsWith(localePrefix.toLowerCase()) || voice.lang.includes('IN');
   },
 
-  speak(text: string, language: LanguageCode, onEnd?: () => void) {
+  speak(
+    text: string,
+    language: LanguageCode,
+    onEnd?: () => void,
+    onError?: (err: string) => void
+  ) {
     if (!this.isSynthesisSupported()) {
       console.warn('SpeechSynthesis is not supported in this browser.');
+      onError?.('SpeechSynthesis is not supported in this browser.');
       if (onEnd) onEnd();
       return;
     }
@@ -257,6 +277,18 @@ export const speechService = {
       return;
     }
 
+    // Check voice compatibility: prevent silent inappropriate fallback for regional languages
+    const isRegional = language !== 'en-IN' && language !== 'hinglish';
+    const hasRegionalScript = /[^\u0000-\u007F]/.test(cleanText);
+    const compatibleVoice = this.getBestVoice(language, cleanText, isRegional && hasRegionalScript);
+
+    if (!compatibleVoice && isRegional && hasRegionalScript) {
+      console.warn(`[speechService] No native voice found for ${language}. Not playing English fallback.`);
+      onError?.(`Native TTS voice for ${language} is not installed on this system.`);
+      if (onEnd) onEnd();
+      return;
+    }
+
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = this.getRecognitionLocale(language);
 
@@ -265,7 +297,7 @@ export const speechService = {
     utterance.pitch = 1.0;
 
     const selectAndSpeak = () => {
-      const voice = this.getBestVoice(language, cleanText);
+      const voice = compatibleVoice || this.getBestVoice(language, cleanText, false);
       if (voice) {
         utterance.voice = voice;
       }
@@ -276,6 +308,7 @@ export const speechService = {
 
       utterance.onerror = (e) => {
         console.warn('Speech synthesis event error:', e);
+        onError?.(e.error || 'Speech synthesis error');
         if (onEnd) onEnd();
       };
 
@@ -296,9 +329,46 @@ export const speechService = {
     } else {
       // Wait for voices to initialize
       window.speechSynthesis.onvoiceschanged = safeSelectAndSpeak;
-      // Fallback trigger in case event already fired
       setTimeout(safeSelectAndSpeak, 120);
     }
+  },
+
+  // Helper to play original audio (native audio file or original TTS voice)
+  playOriginalAudio(
+    text: string,
+    originalLanguage: LanguageCode,
+    audioUrl?: string,
+    onEnd?: () => void,
+    onError?: (err: string) => void
+  ) {
+    this.stopSpeaking();
+    if (audioUrl && typeof Audio !== 'undefined') {
+      try {
+        const audio = new Audio(audioUrl);
+        audio.onended = () => { if (onEnd) onEnd(); };
+        audio.onerror = () => {
+          this.speak(text, originalLanguage, onEnd, onError);
+        };
+        audio.play().catch(() => {
+          this.speak(text, originalLanguage, onEnd, onError);
+        });
+        return;
+      } catch {
+        // Fallback to speech synthesis
+      }
+    }
+    this.speak(text, originalLanguage, onEnd, onError);
+  },
+
+  // Helper to play translated audio in target language
+  playTranslatedAudio(
+    text: string,
+    translationLanguage: LanguageCode,
+    onEnd?: () => void,
+    onError?: (err: string) => void
+  ) {
+    this.stopSpeaking();
+    this.speak(text, translationLanguage, onEnd, onError);
   },
 
   stopSpeaking() {

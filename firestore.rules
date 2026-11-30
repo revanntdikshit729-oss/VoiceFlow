@@ -501,5 +501,56 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+
+    // =========================================================================
+    // 9. TWO-WAY PATIENT-DOCTOR MESSAGES & REPLIES
+    // - Read: Restricted to the specific patient or the authorized connected doctor.
+    // - Create: Patient can send to authorized doctor; Doctor can reply to patient.
+    // - Update: Marking as read only.
+    // - Delete: Disallowed (auditable medical communication record).
+    // =========================================================================
+    match /messages/{messageId} {
+      allow read: if isAuthenticated() && (
+        resource.data.patientId == request.auth.uid ||
+        (isDoctor() && resource.data.doctorId == request.auth.uid && isAuthorizedDoctorForPatient(resource.data.patientId))
+      );
+
+      allow create: if isAuthenticated() && (
+        (
+          request.resource.data.senderId == request.auth.uid &&
+          request.resource.data.senderRole == 'patient' &&
+          request.resource.data.patientId == request.auth.uid &&
+          isAuthorizedDoctorForPatient(request.resource.data.patientId)
+        ) ||
+        (
+          isDoctor() &&
+          request.resource.data.senderId == request.auth.uid &&
+          request.resource.data.senderRole == 'doctor' &&
+          request.resource.data.doctorId == request.auth.uid &&
+          isAuthorizedDoctorForPatient(request.resource.data.patientId)
+        )
+      );
+
+      allow update: if isAuthenticated() && (
+        (resource.data.patientId == request.auth.uid || resource.data.doctorId == request.auth.uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt', 'readAtServer'])
+      );
+
+      allow delete: if false;
+    }
+
+    match /conversations/{conversationId} {
+      allow read: if isAuthenticated() && (
+        resource.data.patientId == request.auth.uid ||
+        (isDoctor() && resource.data.doctorId == request.auth.uid && isAuthorizedDoctorForPatient(resource.data.patientId))
+      );
+
+      allow create, update: if isAuthenticated() && (
+        request.resource.data.patientId == request.auth.uid ||
+        (isDoctor() && request.resource.data.doctorId == request.auth.uid && isAuthorizedDoctorForPatient(request.resource.data.patientId))
+      );
+
+      allow delete: if false;
+    }
   }
 }

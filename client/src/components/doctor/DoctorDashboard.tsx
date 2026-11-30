@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Stethoscope,
   UserCheck,
@@ -14,21 +14,21 @@ import {
   UserPlus,
   Search,
   CheckCircle2,
-  Check,
   History,
   X,
   AlertCircle,
   Eye,
   HelpCircle,
   Globe,
-  ClipboardCheck,
   Layers,
-  ArrowRight,
   Languages,
   User,
   Volume2,
   VolumeX,
   FileText,
+  MessageSquare,
+  Play,
+  Pause,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useVoiceNavigation } from '../../contexts/VoiceNavigationContext';
@@ -37,6 +37,7 @@ import { dbService } from '../../services/db';
 import { apiService } from '../../services/api';
 import { speechService } from '../../services/speech';
 import { translations, languageOptions, getLocalizedRoleButtons, AppLanguage, appLanguageToLocale } from '../../i18n/translations';
+import { PatientDoctorChat } from '../common/PatientDoctorChat';
 import {
   PatientProfile,
   Consultation,
@@ -80,6 +81,42 @@ export const DoctorDashboard: React.FC = () => {
   const [loadingSummaryTranslation, setLoadingSummaryTranslation] = useState(false);
   const [translationFailed, setTranslationFailed] = useState(false);
   const [isSpeakingSummary, setIsSpeakingSummary] = useState(false);
+  const [playingCardAudioKey, setPlayingCardAudioKey] = useState<string | null>(null);
+
+  const playOriginalStatementAudio = (update: HealthUpdate) => {
+    const key = `${update.id}_orig`;
+    if (playingCardAudioKey === key) {
+      speechService.stopSpeaking();
+      setPlayingCardAudioKey(null);
+      return;
+    }
+    speechService.stopSpeaking();
+    setPlayingCardAudioKey(key);
+    speechService.playOriginalAudio(
+      update.rawTranscript,
+      update.originalLanguage || update.language || 'hi-IN',
+      update.originalAudioUrl,
+      () => setPlayingCardAudioKey(null),
+      () => setPlayingCardAudioKey(null)
+    );
+  };
+
+  const playTranslatedSummaryAudio = (text: string, updateId: string) => {
+    const key = `${updateId}_trans`;
+    if (playingCardAudioKey === key) {
+      speechService.stopSpeaking();
+      setPlayingCardAudioKey(null);
+      return;
+    }
+    speechService.stopSpeaking();
+    setPlayingCardAudioKey(key);
+    speechService.playTranslatedAudio(
+      text,
+      doctorPreferredLanguage as any,
+      () => setPlayingCardAudioKey(null),
+      () => setPlayingCardAudioKey(null)
+    );
+  };
 
   const pendingRequests = doctorRequests.filter((r) => r.status === 'pending');
   const rejectedOrRevokedRequests = doctorRequests.filter((r) => r.status === 'rejected' || r.status === 'revoked');
@@ -100,6 +137,10 @@ export const DoctorDashboard: React.FC = () => {
   const [timelineEntries, setTimelineEntries] = useState<TimelineEntry[]>([]);
   const [initialBaseline, setInitialBaseline] = useState<Consultation | null>(null);
 
+  // Two-Way Patient-Doctor Communication & Messaging
+  const messagesSectionRef = useRef<HTMLDivElement>(null);
+  const [selectedReplyUpdateId, setSelectedReplyUpdateId] = useState<string>('');
+
   // Intelligent Health Change Brief States
   const [healthChangeBrief, setHealthChangeBrief] = useState<HealthChangeBrief | null>(null);
   const [historicalBriefs, setHistoricalBriefs] = useState<HealthChangeBrief[]>([]);
@@ -108,11 +149,6 @@ export const DoctorDashboard: React.FC = () => {
 
   // Side-by-Side Verification Modal
   const [showSideBySideModal, setShowSideBySideModal] = useState(false);
-
-  // Doctor Review & Observations
-  const [doctorObservationsInput, setDoctorObservationsInput] = useState('');
-  const [savingDoctorReview, setSavingDoctorReview] = useState(false);
-  const [reviewSuccessMsg, setReviewSuccessMsg] = useState(false);
 
   // New Consultation / Baseline Modal
   const [showConsultModal, setShowConsultModal] = useState(false);
@@ -474,10 +510,8 @@ export const DoctorDashboard: React.FC = () => {
 
         if (briefs.length > 0) {
           setHealthChangeBrief(briefs[0]);
-          setDoctorObservationsInput(briefs[0].clinicalObservations || '');
         } else {
           setHealthChangeBrief(null);
-          setDoctorObservationsInput('');
           // If updates exist, trigger initial generation
           if (uList.length > 0) {
             triggerGenerateHealthChangeBrief(selectedPatient.patientId, baseline, uList, 'initial_baseline', doctorPreferredLanguage);
@@ -660,7 +694,6 @@ export const DoctorDashboard: React.FC = () => {
 
       await dbService.saveHealthChangeBrief(newBrief);
       setHealthChangeBrief(newBrief);
-      setDoctorObservationsInput('');
       setHistoricalBriefs((prev) => [newBrief, ...prev.filter((b) => b.id !== newBrief.id)]);
     } catch (err: any) {
       console.error('Failed to generate Health Change Brief:', err);
@@ -679,45 +712,6 @@ export const DoctorDashboard: React.FC = () => {
       comparisonTarget,
       doctorPreferredLanguage
     );
-  };
-
-  // Doctor Review & Observations submission
-  const handleSaveDoctorReview = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!healthChangeBrief || !appUser) return;
-
-    try {
-      setSavingDoctorReview(true);
-      const doctorName = doctorProfile?.fullName || appUser.displayName || 'Doctor';
-
-      await dbService.reviewHealthChangeBrief(
-        healthChangeBrief.id,
-        appUser.uid,
-        doctorName,
-        doctorObservationsInput
-      );
-
-      const updated: HealthChangeBrief = {
-        ...healthChangeBrief,
-        isReviewedByDoctor: true,
-        clinicalObservations: doctorObservationsInput.trim(),
-        reviewedBy: {
-          doctorId: appUser.uid,
-          doctorName,
-          reviewedAt: new Date().toISOString(),
-        },
-      };
-
-      setHealthChangeBrief(updated);
-      setHistoricalBriefs((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
-      setReviewSuccessMsg(true);
-      setTimeout(() => setReviewSuccessMsg(false), 3000);
-    } catch (err: any) {
-      console.error('Error saving doctor review:', err);
-      alert('Failed to save review: ' + err.message);
-    } finally {
-      setSavingDoctorReview(false);
-    }
   };
 
   // Search Patient by ID for Connection
@@ -1336,6 +1330,14 @@ export const DoctorDashboard: React.FC = () => {
 
                 <div className="flex items-center gap-2 shrink-0">
                   <button
+                    onClick={() => messagesSectionRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 font-bold text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
+                  >
+                    <MessageSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span>Messages & Replies</span>
+                  </button>
+
+                  <button
                     onClick={() => {
                       setShowConsultModal(true);
                       setIsBaselineCheckbox(!initialBaseline);
@@ -1350,7 +1352,97 @@ export const DoctorDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* PATIENT MEDICAL SUMMARY IN DOCTOR'S PREFERRED LANGUAGE */}
+              {/* 1. INITIAL MEDICAL BASELINE */}
+              {initialBaseline ? (
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border-2 border-blue-500/40 shadow-lg space-y-4 animate-fade-in">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-2.5 rounded-2xl bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 ring-2 ring-blue-500/20">
+                        <Stethoscope className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                          <span>Initial Medical Baseline</span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 uppercase tracking-wide">
+                            Doctor Approved
+                          </span>
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Recorded by {initialBaseline.doctorName || 'Doctor'} • {new Date(initialBaseline.consultationDate).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 space-y-1">
+                      <span className="text-slate-500 font-semibold block text-[10px] uppercase tracking-wider">
+                        Doctor&apos;s Clinical Diagnosis
+                      </span>
+                      <p className="font-bold text-sm text-slate-900 dark:text-white">
+                        {initialBaseline.diagnosis}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 space-y-1">
+                      <span className="text-slate-500 font-semibold block text-[10px] uppercase tracking-wider">
+                        Doctor-Approved Treatment Plan
+                      </span>
+                      <p className="font-medium text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
+                        {initialBaseline.treatmentPlan}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Patient-Reported Baseline Symptoms */}
+                  <div className="space-y-1.5 pt-1">
+                    <span className="text-slate-500 font-semibold block text-[10px] uppercase tracking-wider">
+                      Baseline Symptoms Reported at Intake:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {initialBaseline.baselineSymptoms?.map((bs, i) => (
+                        <span
+                          key={i}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 font-medium"
+                        >
+                          <strong className="text-blue-700 dark:text-blue-300 capitalize">{bs.symptom}</strong> ({bs.severity}) {bs.notes && `• ${bs.notes}`}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border-2 border-dashed border-blue-200 dark:border-blue-900/40 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-3 text-center sm:text-left">
+                    <div className="p-2.5 rounded-2xl bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 shrink-0">
+                      <Stethoscope className="w-5 h-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        Initial Medical Baseline
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        No baseline consultation recorded yet for {selectedPatient.fullName}.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setShowConsultModal(true);
+                      setIsBaselineCheckbox(true);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer shrink-0"
+                  >
+                    Record Baseline
+                  </button>
+                </div>
+              )}
+
+              {/* 2. PATIENT MEDICAL SUMMARY IN DOCTOR'S PREFERRED LANGUAGE */}
               <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border-2 border-teal-500/40 shadow-lg space-y-4 animate-fade-in">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2.5">
@@ -1461,69 +1553,13 @@ export const DoctorDashboard: React.FC = () => {
                       Connection Active with {selectedPatient.fullName}
                     </h4>
                     <p className="text-slate-500 max-w-md mx-auto">
-                      No patient voice health updates submitted yet. You can record the Initial Medical Baseline consultation below, or await the patient&apos;s first voice update.
+                      No patient voice health updates submitted yet. You can record the Initial Medical Baseline consultation above, or await the patient&apos;s first voice update.
                     </p>
                   </div>
                 )}
               </div>
 
-              {/* Initial Baseline Banner (if recorded) */}
-              {initialBaseline && (
-                <div className="p-5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-blue-900 dark:text-blue-200 uppercase tracking-wider flex items-center gap-1.5">
-                      <Stethoscope className="w-4 h-4 text-blue-600" />
-                      <span>Initial Medical Baseline (Recorded by {initialBaseline.doctorName || 'Doctor'})</span>
-                    </span>
-                    <span className="text-[11px] text-blue-700 dark:text-blue-300 font-medium">
-                      {new Date(initialBaseline.consultationDate).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <span className="text-slate-500 font-semibold block text-[10px] uppercase">
-                        Doctor&apos;s Clinical Diagnosis
-                      </span>
-                      <p className="font-bold text-slate-900 dark:text-white">
-                        {initialBaseline.diagnosis}
-                      </p>
-                    </div>
-
-                    <div>
-                      <span className="text-slate-500 font-semibold block text-[10px] uppercase">
-                        Doctor-Approved Treatment Plan
-                      </span>
-                      <p className="font-medium text-slate-800 dark:text-slate-200 whitespace-pre-line">
-                        {initialBaseline.treatmentPlan}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Patient-Reported Baseline Symptoms */}
-                  <div>
-                    <span className="text-slate-500 font-semibold block text-[10px] uppercase mb-1">
-                      Patient-Reported Baseline Symptoms:
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {initialBaseline.baselineSymptoms?.map((bs, i) => (
-                        <span
-                          key={i}
-                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-900 text-[11px] text-slate-800 dark:text-slate-200"
-                        >
-                          <strong>{bs.symptom}</strong> ({bs.severity}) {bs.notes && `• ${bs.notes}`}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* SECTION: Intelligent Health Change Brief (Improvement 4) */}
+              {/* 3. SECTION: Intelligent Health Change Brief */}
               <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border-2 border-indigo-500/30 shadow-md space-y-6">
                 {/* Brief Section Header & Configuration */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -1560,7 +1596,6 @@ export const DoctorDashboard: React.FC = () => {
                           const found = historicalBriefs.find((b) => b.id === e.target.value);
                           if (found) {
                             setHealthChangeBrief(found);
-                            setDoctorObservationsInput(found.clinicalObservations || '');
                           }
                         }}
                         className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none"
@@ -1590,11 +1625,20 @@ export const DoctorDashboard: React.FC = () => {
                       <span>{languageOptions.find((o) => o.code === appLanguage)?.native || appLanguage}</span>
                     </div>
 
+                    {/* Side-by-Side Action Button */}
+                    <button
+                      onClick={() => setShowSideBySideModal(true)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors shadow-sm cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">{t.sideBySideVerificationBtn}</span>
+                    </button>
+
                     {/* Regenerate Action */}
                     <button
                       onClick={handleRegenerateBrief}
                       disabled={generatingBrief || confirmedUpdates.length === 0}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition-colors disabled:opacity-50"
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition-colors disabled:opacity-50 cursor-pointer"
                       title="Regenerate comparison"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${generatingBrief ? 'animate-spin' : ''}`} />
@@ -1621,44 +1665,11 @@ export const DoctorDashboard: React.FC = () => {
                       Synthesizing 4-Category Health Change Brief with VoiceFlow AI...
                     </p>
                     <p className="text-slate-500 text-[11px]">
-                      Comparing symptoms, checking medication adherence, and formatting for doctor review.
+                      Comparing symptoms and formatting for doctor review.
                     </p>
                   </div>
                 ) : healthChangeBrief ? (
                   <div className="space-y-6">
-                    {/* Record Date Anchors & Side-by-Side Action */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-slate-500">Comparison Scope:</span>
-                        <span className="px-2.5 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200">
-                          {healthChangeBrief.previousRecord ? (
-                            <>
-                              {healthChangeBrief.previousRecord.type === 'consultation' ? 'Baseline Consultation' : 'Prior Voice Update'} ({healthChangeBrief.previousRecord.date})
-                            </>
-                          ) : (
-                            'No Prior Record'
-                          )}
-                        </span>
-                        <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="px-2.5 py-0.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 font-bold text-teal-800 dark:text-teal-200">
-                          Latest Update ({healthChangeBrief.latestRecord?.date})
-                        </span>
-                      </div>
-
-                      <button
-                        onClick={() => setShowSideBySideModal(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors shadow-sm self-start sm:self-auto shrink-0"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>{t.sideBySideVerificationBtn}</span>
-                      </button>
-                    </div>
-
-                    {/* Trajectory QuickSummary */}
-                    <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-100/70 to-blue-100/70 dark:from-indigo-950/40 dark:to-blue-950/40 border border-indigo-200 dark:border-indigo-900 text-xs sm:text-sm font-semibold text-indigo-950 dark:text-indigo-100 leading-relaxed shadow-sm">
-                      ⚡ <strong>Clinically Neutral Trajectory:</strong> {healthChangeBrief.quickSummary}
-                    </div>
-
                     {/* Unreliable Warning if no previous record */}
                     {!healthChangeBrief.hasReliableComparison && (
                       <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2">
@@ -1866,104 +1877,6 @@ export const DoctorDashboard: React.FC = () => {
                         </div>
                       </div>
                     </div>
-
-                    {/* Context & Treatment Alignment Card */}
-                    {healthChangeBrief.patientReportedContext && (
-                      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                        <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider block">
-                          Patient Reported Context & Treatment Plan Relevance
-                        </span>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <span className="text-slate-500 font-semibold block text-[10px]">
-                              Reported General Wellbeing:
-                            </span>
-                            <p className="font-medium text-slate-900 dark:text-white">
-                              {healthChangeBrief.patientReportedContext.generalWellbeing || 'Not reported'}
-                            </p>
-                          </div>
-                          <div>
-                            <span className="text-slate-500 font-semibold block text-[10px]">
-                              Medication Adherence Reported:
-                            </span>
-                            <p className="font-medium text-slate-900 dark:text-white">
-                              {healthChangeBrief.patientReportedContext.medicationAdherence || 'None reported'}
-                            </p>
-                          </div>
-                        </div>
-                        {healthChangeBrief.patientReportedContext.treatmentPlanContext && (
-                          <div className="pt-1 text-[11px] text-slate-600 dark:text-slate-400">
-                            <strong>Treatment alignment note:</strong> {healthChangeBrief.patientReportedContext.treatmentPlanContext}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* DOCTOR CLINICAL REVIEW & OBSERVATIONS SECTION */}
-                    <div className="p-5 rounded-2xl bg-indigo-50/40 dark:bg-indigo-950/20 border-2 border-indigo-200 dark:border-indigo-900/60 space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <ClipboardCheck className="w-4 h-4 text-indigo-600" />
-                          <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
-                            {t.doctorClinicalObservationsTitle}
-                          </h4>
-                        </div>
-                        {healthChangeBrief.isReviewedByDoctor && healthChangeBrief.reviewedBy ? (
-                          <span className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
-                            Reviewed by Dr. {healthChangeBrief.reviewedBy.doctorName} on{' '}
-                            {new Date(healthChangeBrief.reviewedBy.reviewedAt).toLocaleDateString('en-IN', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-amber-600 font-bold">
-                            Review pending by physician
-                          </span>
-                        )}
-                      </div>
-
-                      <form onSubmit={handleSaveDoctorReview} className="space-y-3">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Clinical Observations & Examination Notes (Strictly preserved separate from patient statements):
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={doctorObservationsInput}
-                          onChange={(e) => setDoctorObservationsInput(e.target.value)}
-                          placeholder="e.g. Chest clear on auscultation. Patient looks clinically stable. Advised completing antibiotic course."
-                          className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
-
-                        <div className="flex items-center justify-between">
-                          {reviewSuccessMsg ? (
-                            <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
-                              <Check className="w-4 h-4" /> Doctor review saved successfully!
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-slate-400">
-                              Marking as reviewed records your timestamp and identity.
-                            </span>
-                          )}
-
-                          <button
-                            type="submit"
-                            disabled={savingDoctorReview}
-                            className="flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all active:scale-95 disabled:opacity-50"
-                          >
-                            {savingDoctorReview ? (
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                            )}
-                            <span>{healthChangeBrief.isReviewedByDoctor ? t.observationsSavedSuccess : t.saveObservationsBtn}</span>
-                          </button>
-                        </div>
-                      </form>
-                    </div>
                   </div>
                 ) : null}
               </div>
@@ -2119,30 +2032,59 @@ export const DoctorDashboard: React.FC = () => {
                                 const u = entry.data as HealthUpdate;
                                 const confirmedSummaryText = u.finalConfirmedSummary || u.structuredSummary?.patientFriendlyNote;
                                 return (
-                                  <div className="space-y-2.5 text-xs">
+                                  <div className="space-y-3 text-xs">
+                                    {/* 1. Original Patient Statement with Audio Playback */}
+                                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                                      <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                                        <span>Original Patient Statement ({u.originalLanguage || 'Spoken'})</span>
+                                        {u.originalAudioUrl && (
+                                          <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">
+                                            Audio Available
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="italic text-slate-700 dark:text-slate-300 leading-relaxed font-normal">
+                                        &ldquo;{u.rawTranscript}&rdquo;
+                                      </p>
+                                      <div className="pt-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => playOriginalStatementAudio(u)}
+                                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-800 dark:text-slate-200 font-bold text-[10px] transition-all cursor-pointer shadow-sm"
+                                        >
+                                          {playingCardAudioKey === `${u.id}_orig` ? <Pause className="w-3 h-3 text-amber-500" /> : <Play className="w-3 h-3" />}
+                                          <span>{playingCardAudioKey === `${u.id}_orig` ? 'Playing Original...' : `Play Original Audio (${u.originalLanguage || 'Spoken'})`}</span>
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    {/* 2. Clinical Translation in Doctor's Preferred Language */}
                                     {confirmedSummaryText && (
-                                      <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900/60 space-y-1">
+                                      <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900/60 space-y-1.5">
                                         <div className="flex items-center justify-between text-[10px] font-bold text-teal-800 dark:text-teal-300">
                                           <span className="uppercase flex items-center gap-1">
                                             <FileText className="w-3 h-3" />
-                                            <span>Confirmed Health Summary</span>
+                                            <span>Clinical Translation ({appLanguage.toUpperCase()})</span>
                                           </span>
                                           <span className="bg-teal-200/70 dark:bg-teal-900/80 px-1.5 py-0.5 rounded text-[9px] font-medium">
-                                            {u.preferredLanguage || 'Preferred'} Language
+                                            Doctor Language
                                           </span>
                                         </div>
                                         <p className="text-xs font-semibold text-slate-900 dark:text-white leading-relaxed">
                                           {confirmedSummaryText}
                                         </p>
+                                        <div className="pt-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => playTranslatedSummaryAudio(confirmedSummaryText, u.id)}
+                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[10px] transition-all cursor-pointer shadow-sm"
+                                          >
+                                            {playingCardAudioKey === `${u.id}_trans` ? <Pause className="w-3 h-3 text-amber-300" /> : <Play className="w-3 h-3" />}
+                                            <span>{playingCardAudioKey === `${u.id}_trans` ? 'Playing Translation...' : `Play Translated Audio (${appLanguage.toUpperCase()})`}</span>
+                                          </button>
+                                        </div>
                                       </div>
                                     )}
-
-                                    <div className="italic text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
-                                      <span className="text-[10px] font-bold text-slate-400 block not-italic uppercase mb-0.5">
-                                        Original Spoken Transcript ({u.originalLanguage || 'Spoken'}):
-                                      </span>
-                                      &ldquo;{u.rawTranscript}&rdquo;
-                                    </div>
 
                                     {/* Symptoms pills */}
                                     <div className="flex flex-wrap gap-1.5">
@@ -2169,6 +2111,20 @@ export const DoctorDashboard: React.FC = () => {
                                     <p className="text-slate-500">
                                       <strong>Clinical note:</strong> {u.structuredSummary?.clinicalNote}
                                     </p>
+
+                                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setSelectedReplyUpdateId(u.id);
+                                          messagesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
+                                      >
+                                        <MessageSquare className="w-3.5 h-3.5" />
+                                        <span>Reply to Patient</span>
+                                      </button>
+                                    </div>
                                   </div>
                                 );
                               })()
@@ -2179,6 +2135,44 @@ export const DoctorDashboard: React.FC = () => {
                     })}
                   </div>
                 )}
+              </div>
+
+              {/* 4. SECTION: Two-Way Clinical Communication & Messages */}
+              <div ref={messagesSectionRef} className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2.5 rounded-2xl bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 ring-2 ring-blue-500/20">
+                      <MessageSquare className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                        <span>Patient Communication & Two-Way Replies</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 uppercase tracking-wide">
+                          Live Two-Way Channel
+                        </span>
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Reply to {selectedPatient.fullName} using text or transcribed voice with audio playback and multilingual translation
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <PatientDoctorChat
+                  currentRole="doctor"
+                  currentUserId={appUser?.uid || 'demo-doctor-001'}
+                  currentUserName={doctorProfile?.fullName || appUser?.displayName || 'Dr. Priya Sharma'}
+                  patientId={selectedPatient.patientId}
+                  patientName={selectedPatient.fullName}
+                  doctorId={doctorProfile?.doctorId || appUser?.uid || 'demo-doctor-001'}
+                  doctorName={doctorProfile?.fullName || appUser?.displayName || 'Dr. Priya Sharma'}
+                  doctorSpecialization={doctorProfile?.specialization || 'General Medicine'}
+                  doctorClinic={doctorProfile?.clinicOrHospital || 'Apollo Hospitals'}
+                  userLanguage={doctorPreferredLanguage}
+                  targetLanguage={selectedPatient.preferredLanguage as any}
+                  initialRelatedHealthUpdateId={selectedReplyUpdateId}
+                  healthUpdates={confirmedUpdates}
+                />
               </div>
             </>
           )}

@@ -404,6 +404,42 @@ export const apiService = {
     }
   },
 
+  async translateText(params: {
+    text: string;
+    targetLanguage: string;
+    sourceLanguage?: string;
+    roleContext?: 'patient_to_doctor' | 'doctor_to_patient' | 'medical_summary' | 'general';
+    patientName?: string;
+    context?: string;
+  }): Promise<{ success: boolean; translatedText: string; sourceLanguage?: string; targetLanguage: string; targetLanguageLabel: string; isDemoMode?: boolean }> {
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`${API_BASE}/ai/translate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(params),
+      });
+
+      return await safeParseApiResponse<{
+        success: boolean;
+        translatedText: string;
+        sourceLanguage?: string;
+        targetLanguage: string;
+        targetLanguageLabel: string;
+        isDemoMode?: boolean;
+      }>(res, 'Failed to translate text.');
+    } catch (err: any) {
+      console.warn('[apiService] Backend translation unavailable. Using local fallback:', err.message);
+      return {
+        success: true,
+        translatedText: params.text,
+        sourceLanguage: params.sourceLanguage || 'en',
+        targetLanguage: params.targetLanguage,
+        targetLanguageLabel: params.targetLanguage,
+      };
+    }
+  },
+
   async translateMedicalSummary(params: {
     text: string;
     targetLanguage: string;

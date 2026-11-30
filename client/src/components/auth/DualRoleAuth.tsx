@@ -66,12 +66,16 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
       // 1. Role Selection
       if (action.intent === 'SELECT_ROLE_DOCTOR') {
         setSelectedRole('doctor');
+        setEmail((prev) => prev || 'dr.sharma@apollo.demo');
+        setPassword((prev) => prev || 'demo123');
         setView('signin');
         speakFeedback(getSpokenFeedbackForIntent('SELECT_ROLE_DOCTOR', appLanguage));
         return true;
       }
       if (action.intent === 'SELECT_ROLE_PATIENT') {
         setSelectedRole('patient');
+        setEmail((prev) => prev || 'demo.patient@voiceflow.ai');
+        setPassword((prev) => prev || 'demo123');
         setView('signin');
         speakFeedback(getSpokenFeedbackForIntent('SELECT_ROLE_PATIENT', appLanguage));
         return true;
@@ -294,6 +298,8 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                   type="button"
                   onClick={() => {
                     setSelectedRole('doctor');
+                    setEmail((prev) => prev || 'dr.sharma@apollo.demo');
+                    setPassword((prev) => prev || 'demo123');
                     setView('signin');
                   }}
                   className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 group-hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
@@ -307,6 +313,8 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     type="button"
                     onClick={() => {
                       setSelectedRole('doctor');
+                      setEmail((prev) => prev || 'dr.sharma@apollo.demo');
+                      setPassword((prev) => prev || 'demo123');
                       setView('signin');
                     }}
                     className="hover:text-blue-600 transition-colors cursor-pointer"
@@ -318,6 +326,8 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     type="button"
                     onClick={() => {
                       setSelectedRole('doctor');
+                      setEmail('');
+                      setPassword('');
                       setView('signup');
                     }}
                     className="hover:text-blue-600 transition-colors cursor-pointer"
@@ -354,6 +364,8 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                   type="button"
                   onClick={() => {
                     setSelectedRole('patient');
+                    setEmail((prev) => prev || 'demo.patient@voiceflow.ai');
+                    setPassword((prev) => prev || 'demo123');
                     setView('signin');
                   }}
                   className="w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-teal-600/20 transition-all flex items-center justify-center gap-2 group-hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
@@ -367,6 +379,8 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     type="button"
                     onClick={() => {
                       setSelectedRole('patient');
+                      setEmail((prev) => prev || 'demo.patient@voiceflow.ai');
+                      setPassword((prev) => prev || 'demo123');
                       setView('signin');
                     }}
                     className="hover:text-teal-600 transition-colors cursor-pointer"
@@ -378,6 +392,8 @@ export const DualRoleAuth: React.FC<DualRoleAuthProps> = () => {
                     type="button"
                     onClick={() => {
                       setSelectedRole('patient');
+                      setEmail('');
+                      setPassword('');
                       setView('signup');
                     }}
                     className="hover:text-teal-600 transition-colors cursor-pointer"

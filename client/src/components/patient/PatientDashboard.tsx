@@ -25,6 +25,7 @@ import {
   X,
   Globe,
   FileText,
+  MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useVoiceNavigation } from '../../contexts/VoiceNavigationContext';
@@ -53,9 +54,10 @@ import { UserAvatar } from '../common/UserAvatar';
 import { ProfilePhotoUpload } from '../profile/ProfilePhotoUpload';
 import { DoctorDirectory } from '../doctor/DoctorDirectory';
 import { DoctorProfileModal } from '../doctor/DoctorProfileModal';
+import { PatientDoctorChat } from '../common/PatientDoctorChat';
 
 type InteractionState = 'idle' | 'listening' | 'processing' | 'reviewing' | 'confirmed';
-type ActiveTab = 'voice_update' | 'timeline' | 'find_doctors' | 'connected_doctors' | 'doctor_connections' | 'profile';
+type ActiveTab = 'voice_update' | 'timeline' | 'messages' | 'find_doctors' | 'connected_doctors' | 'doctor_connections' | 'profile';
 
 export const PatientDashboard: React.FC = () => {
   const { appUser, patientProfile, refreshProfile, appLanguage, setAppLanguage } = useAuth();
@@ -111,6 +113,10 @@ export const PatientDashboard: React.FC = () => {
   const [connectionRequests, setConnectionRequests] = useState<ConnectionRequest[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [respondingRequestId, setRespondingRequestId] = useState<string | null>(null);
+
+  // Messages & Doctor Replies
+  const [selectedChatDoctorId, setSelectedChatDoctorId] = useState<string>('');
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(0);
 
   // Speech Support check
   const hasSpeechSynth = speechService.isSynthesisSupported();
@@ -545,6 +551,11 @@ export const PatientDashboard: React.FC = () => {
         speakFeedback(getSpokenFeedbackForIntent('OPEN_TIMELINE', appLanguage));
         return true;
       }
+      if (action.intent === 'OPEN_MESSAGES' as any) {
+        setActiveTab('messages');
+        speakFeedback('Opening Doctor Messages and Replies.');
+        return true;
+      }
       if (action.intent === 'FIND_DOCTOR_VOICE' && action.doctorNameQuery) {
         const queryName = action.doctorNameQuery.toLowerCase().replace(/^dr\.?\s+/i, '').trim();
         const matches = allDoctors.filter((d) => {
@@ -771,6 +782,25 @@ export const PatientDashboard: React.FC = () => {
 
   const approvedConnections = connectedDoctors;
 
+  const activeChatDoctor = useMemo(() => {
+    if (selectedChatDoctorId) {
+      const found = connectedDoctors.find((d: any) => d.doctorId === selectedChatDoctorId);
+      if (found) return found;
+    }
+    return connectedDoctors.length > 0 ? connectedDoctors[0] : null;
+  }, [connectedDoctors, selectedChatDoctorId]);
+
+  // Subscribe to real-time unread messages count
+  useEffect(() => {
+    const uid = appUser?.uid || activePatientProfile?.patientId;
+    if (uid) {
+      const unsub = dbService.subscribeToUnreadCount(uid, 'patient', (cnt) => {
+        setUnreadMessagesCount(cnt);
+      });
+      return unsub;
+    }
+  }, [appUser?.uid, activePatientProfile?.patientId]);
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
       {/* Patient Welcome Header */}
@@ -910,6 +940,23 @@ export const PatientDashboard: React.FC = () => {
         >
           <History className="w-4 h-4" />
           <span>{t.tabMedicalTimeline} ({timelineEntries.length})</span>
+        </button>
+
+        {/* TAB: Doctor Messages & Two-Way Replies */}
+        <button
+          onClick={() => setActiveTab('messages')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all relative cursor-pointer shrink-0 active:scale-95 ${activeTab === 'messages'
+            ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>Messages & Replies</span>
+          {unreadMessagesCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-extrabold flex items-center justify-center">
+              {unreadMessagesCount} new
+            </span>
+          )}
         </button>
 
         {/* TAB 3: Find Doctors (Directory) */}
@@ -1674,8 +1721,22 @@ export const PatientDashboard: React.FC = () => {
                                 </div>
                               )}
 
-                              {/* View Details Button */}
-                              <div className="pt-2 flex justify-end">
+                              {/* View Details & Message Doctor Buttons */}
+                              <div className="pt-2 flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (connectedDoctors.length > 0) {
+                                      setSelectedChatDoctorId(connectedDoctors[0].doctorId);
+                                      setActiveTab('messages');
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-900 font-bold text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                                  <span>Doctor Replies</span>
+                                </button>
+
                                 <button
                                   type="button"
                                   onClick={() => setSelectedTimelineEntry(entry)}
@@ -1694,6 +1755,89 @@ export const PatientDashboard: React.FC = () => {
                 );
               })}
             </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB: Doctor Messages & Two-Way Replies */}
+      {activeTab === 'messages' && (
+        <div className="space-y-6 animate-fade-in">
+          {/* Header Card */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2.5 rounded-2xl bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 ring-2 ring-teal-500/20">
+                  <MessageSquare className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>Doctor Messages & Clinical Replies</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 uppercase tracking-wide">
+                      Two-Way Channel
+                    </span>
+                  </h2>
+                </div>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Receive replies from your doctor, listen to spoken audio advice, and ask follow-up questions using voice or text.
+              </p>
+            </div>
+
+            {/* Doctor Selector if multiple connected */}
+            {connectedDoctors.length > 1 && (
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0">Doctor:</label>
+                <select
+                  value={activeChatDoctor?.doctorId || ''}
+                  onChange={(e) => setSelectedChatDoctorId(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                >
+                  {connectedDoctors.map((doc: any) => (
+                    <option key={doc.doctorId} value={doc.doctorId}>
+                      Dr. {doc.doctorName} ({doc.doctorSpecialization})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {connectedDoctors.length === 0 ? (
+            <div className="p-12 text-center rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 max-w-lg mx-auto shadow-sm">
+              <div className="w-14 h-14 rounded-2xl bg-teal-100 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center mx-auto shadow-sm">
+                <Stethoscope className="w-7 h-7" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  No Connected Doctor
+                </h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Connect with a specialist physician in the Doctors Directory to enable direct two-way messaging and voice replies.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('find_doctors')}
+                className="px-5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md transition-all cursor-pointer active:scale-95"
+              >
+                Browse Doctors Directory
+              </button>
+            </div>
+          ) : (
+            <PatientDoctorChat
+              currentRole="patient"
+              currentUserId={appUser?.uid || 'demo-patient-001'}
+              currentUserName={activePatientProfile?.fullName || appUser?.displayName || 'Demo Patient'}
+              patientId={activePatientProfile?.patientId || appUser?.uid || 'demo-patient-001'}
+              patientName={activePatientProfile?.fullName || appUser?.displayName || 'Demo Patient'}
+              doctorId={activeChatDoctor?.doctorId || 'demo-doctor-001'}
+              doctorName={activeChatDoctor?.doctorName || 'Dr. Priya Sharma'}
+              doctorSpecialization={activeChatDoctor?.doctorSpecialization || 'General Medicine'}
+              doctorClinic={activeChatDoctor?.doctorClinic || 'Apollo Hospitals'}
+              userLanguage={selectedLocale}
+              targetLanguage={((activeChatDoctor as any)?.preferredLanguage as any) || 'en-IN'}
+              healthUpdates={confirmedUpdates}
+            />
           )}
         </div>
       )}

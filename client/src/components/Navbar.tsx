@@ -5,20 +5,19 @@ import {
   Moon,
   Sun,
   User,
-  Settings,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { translations } from '../i18n/translations';
 import { UserAvatar } from './common/UserAvatar';
 
 interface NavbarProps {
-  onOpenSetupGuide: () => void;
+  onOpenSetupGuide?: () => void;
   darkMode: boolean;
   setDarkMode: (val: boolean) => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setDarkMode }) => {
-  const { appUser, currentUser, doctorProfile, logout, isConfigured, isDemoMode, appLanguage } = useAuth();
+export const Navbar: React.FC<NavbarProps> = ({ darkMode, setDarkMode }) => {
+  const { appUser, currentUser, doctorProfile, logout, isDemoMode, appLanguage } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const t = translations[appLanguage] || translations.en;
 
@@ -63,17 +62,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSetupGuide, darkMode, setD
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Setup Guide Button if not configured */}
-          {!isConfigured && (
-            <button
-              onClick={onOpenSetupGuide}
-              className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-200 transition-colors shadow-sm cursor-pointer active:scale-95"
-            >
-              <Settings className="w-3.5 h-3.5 animate-spin" style={{ animationDuration: '6s' }} />
-              <span className="hidden sm:inline">{t.setupGuide}</span>
-            </button>
-          )}
-
           {/* Theme Toggle */}
           <button
             onClick={() => setDarkMode(!darkMode)}

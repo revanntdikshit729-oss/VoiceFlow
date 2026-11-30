@@ -126,6 +126,9 @@ export interface HealthUpdate {
   baselineConsultationId?: string;
   rawTranscript: string;
   originalLanguage?: LanguageCode;
+  originalAudioUrl?: string;
+  translatedSummary?: string;
+  translatedLanguage?: LanguageCode;
   language: LanguageCode;
   preferredLanguage?: LanguageCode;
   finalConfirmedSummary?: string;
@@ -250,4 +253,47 @@ export interface HealthChangeBrief {
     doctorName: string;
     reviewedAt: string;
   };
+}
+
+export type MessageType = 'text' | 'voice';
+
+export interface Message {
+  id: string;
+  conversationId: string; // `${patientId}_${doctorId}`
+  patientId: string;
+  doctorId: string;
+  senderId: string;
+  senderRole: 'patient' | 'doctor';
+  senderName: string;
+  originalContent?: string;
+  originalLanguage?: LanguageCode;
+  translatedContent?: string;
+  translationLanguage?: LanguageCode;
+  content: string; // Transcribed voice or typed text
+  language?: LanguageCode;
+  messageType: MessageType;
+  relatedHealthUpdateId?: string; // Optional reference to a specific health update
+  originalAudioUrl?: string; // Native audio recorded in originalLanguage
+  audioUrl?: string; // Optional base64/URL for audio playback
+  audioDurationSeconds?: number;
+  read: boolean;
+  readAt?: string;
+  createdAt: string;
+}
+
+export interface Conversation {
+  id: string; // `${patientId}_${doctorId}`
+  patientId: string;
+  patientName: string;
+  doctorId: string;
+  doctorName: string;
+  doctorSpecialization?: string;
+  doctorClinic?: string;
+  lastMessage?: string;
+  lastMessageTimestamp?: string;
+  lastMessageSenderRole?: 'patient' | 'doctor';
+  unreadCountPatient: number;
+  unreadCountDoctor: number;
+  updatedAt: string;
+  createdAt: string;
 }

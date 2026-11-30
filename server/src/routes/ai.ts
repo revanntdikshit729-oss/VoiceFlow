@@ -5,6 +5,7 @@ import {
   generateDoctorMemoryBrief,
   generateIntelligentHealthChangeBrief,
   translateMedicalSummary,
+  translateText,
 } from '../services/gemini.js';
 
 const router = Router();
@@ -131,6 +132,37 @@ router.post('/health-change-brief', async (req: Request, res: Response) => {
     return res.json({ success: true, brief });
   } catch (error: any) {
     return handleAiRouteError(res, error, 'Failed to generate intelligent health change brief.');
+  }
+});
+
+// Universal Bidirectional Multilingual Translation endpoint
+router.post('/translate', async (req: Request, res: Response) => {
+  try {
+    const { text, targetLanguage, sourceLanguage, roleContext, patientName, context } = req.body;
+
+    if (!text || typeof text !== 'string') {
+      return res.status(400).json({ error: 'Text string is required to translate.' });
+    }
+
+    const result = await translateText({
+      text: text.trim(),
+      targetLanguage: targetLanguage || 'en',
+      sourceLanguage: sourceLanguage || undefined,
+      roleContext: roleContext || 'general',
+      patientName: patientName || undefined,
+      context: context || undefined,
+    });
+
+    return res.json({
+      success: true,
+      translatedText: result.translatedText,
+      sourceLanguage: result.sourceLanguage,
+      targetLanguage: result.targetLanguage,
+      targetLanguageLabel: result.targetLanguageLabel,
+      isDemoMode: result.isDemoMode,
+    });
+  } catch (error: any) {
+    return handleAiRouteError(res, error, 'Failed to translate text.');
   }
 });
 

@@ -84,30 +84,54 @@ const defaultDemoDoctorProfile: DoctorProfile = {
   createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
 };
 
+// Role-scoped language helper
+export const getStoredLanguageForRole = (role?: 'patient' | 'doctor' | null): AppLanguage => {
+  if (role === 'patient') {
+    const pSaved = localStorage.getItem('voiceflow_language_patient');
+    if (pSaved) return languageCodeToAppLanguage(pSaved);
+    const globalSaved = localStorage.getItem('voiceflow_language');
+    if (globalSaved) return languageCodeToAppLanguage(globalSaved);
+    return 'hinglish';
+  }
+  if (role === 'doctor') {
+    const dSaved = localStorage.getItem('voiceflow_language_doctor');
+    if (dSaved) return languageCodeToAppLanguage(dSaved);
+    const globalSaved = localStorage.getItem('voiceflow_language');
+    if (globalSaved) return languageCodeToAppLanguage(globalSaved);
+    return 'en';
+  }
+  const saved = localStorage.getItem('voiceflow_language');
+  if (saved) return languageCodeToAppLanguage(saved);
+  return 'en';
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isConfigured = isFirebaseConfigured();
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
-    return !isConfigured || localStorage.getItem('voiceflow_demo_mode') === 'true';
+    return localStorage.getItem('voiceflow_demo_mode') === 'true';
   });
   const [appUser, setAppUser] = useState<AppUser | null>(() => {
-    if (!isConfigured) {
-      const savedRole = (localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor') || 'patient';
+    const isDemo = localStorage.getItem('voiceflow_demo_mode') === 'true';
+    const savedRole = localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor' | null;
+    if (isDemo && savedRole) {
       return savedRole === 'doctor' ? defaultDemoDoctorUser : defaultDemoPatientUser;
     }
     return null;
   });
   const [patientProfile, setPatientProfile] = useState<PatientProfile | null>(() => {
-    if (!isConfigured) {
-      const savedRole = (localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor') || 'patient';
-      return savedRole === 'patient' ? defaultDemoPatientProfile : null;
+    const isDemo = localStorage.getItem('voiceflow_demo_mode') === 'true';
+    const savedRole = localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor' | null;
+    if (isDemo && savedRole === 'patient') {
+      return defaultDemoPatientProfile;
     }
     return null;
   });
   const [doctorProfile, setDoctorProfile] = useState<DoctorProfile | null>(() => {
-    if (!isConfigured) {
-      const savedRole = (localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor') || 'patient';
-      return savedRole === 'doctor' ? defaultDemoDoctorProfile : null;
+    const isDemo = localStorage.getItem('voiceflow_demo_mode') === 'true';
+    const savedRole = localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor' | null;
+    if (isDemo && savedRole === 'doctor') {
+      return defaultDemoDoctorProfile;
     }
     return null;
   });
@@ -115,11 +139,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return isConfigured && Boolean(auth);
   });
 
-  const loginDemoUser = (role: 'patient' | 'doctor') => {
+  // Language state persisted in role-isolated localStorage and user profiles
+  const [appLanguage, setAppLanguageState] = useState<AppLanguage>(() => {
+    const savedRole = localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor' | null;
+    return getStoredLanguageForRole(savedRole);
+  });
+
+  const setAppLanguage = (lang: AppLanguage) => {
+    setAppLanguageState(lang);
+    localStorage.setItem('voiceflow_language', lang);
+    const locale = appLanguageToLocale(lang);
+
+    if (appUser?.role === 'patient') {
+      localStorage.setItem('voiceflow_language_patient', lang);
+      setAppUser((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
+      setPatientProfile((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
+      if (currentUser?.uid) {
+        dbService.updateUserPreferredLanguage(currentUser.uid, 'patient', locale);
+      } else {
+        dbService.updateUserPreferredLanguage('demo-patient-001', 'patient', locale);
+      }
+    } else if (appUser?.role === 'doctor') {
+      localStorage.setItem('voiceflow_language_doctor', lang);
+      setAppUser((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
+      setDoctorProfile((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
+      if (currentUser?.uid) {
+        dbService.updateUserPreferredLanguage(currentUser.uid, 'doctor', locale);
+      } else {
+        dbService.updateUserPreferredLanguage('demo-doctor-001', 'doctor', locale);
+      }
+    } else {
+      // Pre-login: set as pending preference for whichever role logs in
+      localStorage.setItem('voiceflow_language_patient', lang);
+      localStorage.setItem('voiceflow_language_doctor', lang);
+    }
+  };
+
+  const loginDemoUser = (role: 'patient' | 'doctor', preferredLang?: AppLanguage) => {
     setIsDemoMode(true);
     localStorage.setItem('voiceflow_demo_mode', 'true');
     localStorage.setItem('voiceflow_demo_role', role);
-    const chosenLocale = appLanguageToLocale(appLanguage);
+
+    // If explicit language given (from login dropdown), adopt it for this role; otherwise load stored role preference
+    const roleLang = preferredLang || getStoredLanguageForRole(role);
+    setAppLanguageState(roleLang);
+    localStorage.setItem(role === 'patient' ? 'voiceflow_language_patient' : 'voiceflow_language_doctor', roleLang);
+    localStorage.setItem('voiceflow_language', roleLang);
+
+    const chosenLocale = appLanguageToLocale(roleLang);
     if (role === 'patient') {
       setAppUser({ ...defaultDemoPatientUser, preferredLanguage: chosenLocale });
       setPatientProfile({ ...defaultDemoPatientProfile, preferredLanguage: chosenLocale });
@@ -131,36 +198,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Language state persisted in localStorage and Firebase User Profile
-  const [appLanguage, setAppLanguageState] = useState<AppLanguage>(() => {
-    const saved = localStorage.getItem('voiceflow_language');
-    if (saved) {
-      return languageCodeToAppLanguage(saved);
-    }
-    return 'en';
-  });
-
-  const setAppLanguage = (lang: AppLanguage) => {
-    setAppLanguageState(lang);
-    localStorage.setItem('voiceflow_language', lang);
-    const locale = appLanguageToLocale(lang);
-    setAppUser((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
-    setPatientProfile((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
-    setDoctorProfile((prev) => (prev ? { ...prev, preferredLanguage: locale } : null));
-    if (currentUser?.uid && appUser?.role) {
-      dbService.updateUserPreferredLanguage(currentUser.uid, appUser.role, locale);
-    } else if (appUser?.role) {
-      dbService.updateUserPreferredLanguage('demo-user', appUser.role, locale);
-    }
-  };
-
   const loadUserProfile = async (uid: string): Promise<AppUser | null> => {
     try {
       const u = await dbService.getUserProfile(uid);
       setAppUser(u);
-
-      const savedLang = localStorage.getItem('voiceflow_language');
-      const currentChosenLang = savedLang ? languageCodeToAppLanguage(savedLang) : appLanguage;
 
       if (u?.role === 'patient') {
         const p = await dbService.getPatientProfile(uid);
@@ -169,27 +210,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         setPatientProfile(p);
         setDoctorProfile(null);
-        if (currentChosenLang) {
-          const chosenLocale = appLanguageToLocale(currentChosenLang);
-          setAppLanguageState(currentChosenLang);
-          localStorage.setItem('voiceflow_language', currentChosenLang);
-          if (p && p.preferredLanguage !== chosenLocale) {
-            dbService.updateUserPreferredLanguage(uid, 'patient', chosenLocale);
-            p.preferredLanguage = chosenLocale;
-          }
+
+        // Load patient-specific language preference
+        const pLang = getStoredLanguageForRole('patient');
+        const chosenLocale = appLanguageToLocale(pLang);
+        setAppLanguageState(pLang);
+        if (p && p.preferredLanguage !== chosenLocale) {
+          dbService.updateUserPreferredLanguage(uid, 'patient', chosenLocale);
+          p.preferredLanguage = chosenLocale;
         }
       } else if (u?.role === 'doctor') {
         const d = await dbService.getDoctorProfile(uid);
         setDoctorProfile(d);
         setPatientProfile(null);
-        if (currentChosenLang) {
-          const chosenLocale = appLanguageToLocale(currentChosenLang);
-          setAppLanguageState(currentChosenLang);
-          localStorage.setItem('voiceflow_language', currentChosenLang);
-          if (d && d.preferredLanguage !== chosenLocale) {
-            dbService.updateUserPreferredLanguage(uid, 'doctor', chosenLocale);
-            d.preferredLanguage = chosenLocale;
-          }
+
+        // Load doctor-specific language preference
+        const dLang = getStoredLanguageForRole('doctor');
+        const chosenLocale = appLanguageToLocale(dLang);
+        setAppLanguageState(dLang);
+        if (d && d.preferredLanguage !== chosenLocale) {
+          dbService.updateUserPreferredLanguage(uid, 'doctor', chosenLocale);
+          d.preferredLanguage = chosenLocale;
         }
       }
       return u;
@@ -207,17 +248,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const savedDemo = localStorage.getItem('voiceflow_demo_mode') === 'true';
-    const savedRole = (localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor') || 'patient';
+    const savedRole = localStorage.getItem('voiceflow_demo_role') as 'patient' | 'doctor' | null;
 
-    // If Firebase is not configured or uninitialized, activate Demo Mode immediately
-    if (!isConfigured || !auth) {
+    // Restore active demo session only if explicitly authenticated in demo mode
+    if (savedDemo && (savedRole === 'patient' || savedRole === 'doctor')) {
       loginDemoUser(savedRole);
       setLoading(false);
       return;
     }
 
-    if (savedDemo) {
-      loginDemoUser(savedRole);
+    // In zero-config demo mode without an active saved session, land on Login Page
+    if (!isConfigured || !auth) {
       setLoading(false);
       return;
     }
@@ -240,15 +281,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, pass: string, expectedRole?: UserRole): Promise<AppUser> => {
     if (!auth || !isConfigured) {
       const role = expectedRole || (email.toLowerCase().includes('doc') ? 'doctor' : 'patient');
-      loginDemoUser(role);
-      return {
+      loginDemoUser(role, appLanguage);
+      const chosenLocale = appLanguageToLocale(appLanguage);
+      const demoUser: AppUser = {
         uid: role === 'doctor' ? 'demo-doctor-001' : 'demo-patient-001',
         email: email || (role === 'doctor' ? 'dr.sharma@apollo.demo' : 'demo.patient@voiceflow.ai'),
         displayName: role === 'doctor' ? 'Dr. Priya Sharma' : 'Demo Patient',
         role,
-        preferredLanguage: 'hinglish',
+        preferredLanguage: chosenLocale,
         createdAt: new Date().toISOString(),
       };
+      setAppUser(demoUser);
+      return demoUser;
     }
 
     const cred = await signInWithEmailAndPassword(auth, email, pass);
@@ -302,14 +346,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }): Promise<AppUser> => {
     if (!auth || !isConfigured) {
       loginDemoUser(role);
-      return {
+      const chosenLang = preferredLanguage || appLanguageToLocale(appLanguage);
+      const demoUser: AppUser = {
         uid: role === 'doctor' ? 'demo-doctor-001' : 'demo-patient-001',
         email: email || (role === 'doctor' ? 'dr.sharma@apollo.demo' : 'demo.patient@voiceflow.ai'),
         displayName: fullName || (role === 'doctor' ? 'Dr. Priya Sharma' : 'Demo Patient'),
         role,
-        preferredLanguage,
+        preferredLanguage: chosenLang,
         createdAt: new Date().toISOString(),
       };
+      setAppUser(demoUser);
+      if (role === 'patient') {
+        setPatientProfile(prev => prev ? { ...prev, fullName: fullName || prev.fullName, preferredLanguage: chosenLang } : null);
+      } else {
+        setDoctorProfile(prev => prev ? {
+          ...prev,
+          fullName: fullName || prev.fullName,
+          specialization: specialization || prev.specialization,
+          registrationNumber: registrationNumber || prev.registrationNumber,
+          clinicOrHospital: clinicOrHospital || prev.clinicOrHospital,
+          preferredLanguage: chosenLang,
+        } : null);
+      }
+      return demoUser;
     }
 
     if (role === 'patient' && !consentGiven) {

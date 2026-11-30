@@ -96,6 +96,7 @@ export const en: TranslationDictionary = {
   reviewNow: "Review Now",
   tabRecordHealthUpdate: "Record Health Update",
   tabMedicalTimeline: "Medical Timeline",
+  tabMessages: "Messages & Replies",
   tabConnectedDoctors: "Connected Doctors",
   tabProfileAndSettings: "Profile & Settings",
   voiceAndInterfaceLang: "Voice & Interface Language",

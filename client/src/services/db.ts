@@ -27,6 +27,8 @@ import {
   HealthChangeBrief,
   UserRole,
   LanguageCode,
+  Message,
+  Conversation,
 } from '../types';
 
 /**
@@ -298,6 +300,68 @@ const demoConnectionRequests: ConnectionRequest[] = [
     createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
   },
 ];
+
+const getInitialDemoMessages = (): Message[] => {
+  try {
+    const saved = localStorage.getItem('voiceflow_demo_messages');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // Ignore storage parse error
+  }
+  return [
+    {
+      id: 'demo-msg-001',
+      conversationId: 'demo-patient-001_demo-doctor-001',
+      patientId: 'demo-patient-001',
+      doctorId: 'demo-doctor-001',
+      senderId: 'demo-patient-001',
+      senderRole: 'patient',
+      senderName: 'Demo Patient',
+      originalContent: 'Doctor, bukhar pehle se kaafi kam hai lekin halki khansi abhi bhi ho rahi hai. Kya mujhe dawai continue karni hai?',
+      originalLanguage: 'hinglish',
+      translatedContent: 'Doctor, fever has reduced significantly compared to before, but mild cough is still present. Should I continue the prescribed medications?',
+      translationLanguage: 'en-IN',
+      content: 'Doctor, bukhar pehle se kaafi kam hai lekin halki khansi abhi bhi ho rahi hai. Kya mujhe dawai continue karni hai?',
+      language: 'hinglish',
+      messageType: 'voice',
+      relatedHealthUpdateId: 'demo-update-001',
+      read: true,
+      createdAt: new Date(Date.now() - 18 * 3600000).toISOString(),
+    },
+    {
+      id: 'demo-msg-002',
+      conversationId: 'demo-patient-001_demo-doctor-001',
+      patientId: 'demo-patient-001',
+      doctorId: 'demo-doctor-001',
+      senderId: 'demo-doctor-001',
+      senderRole: 'doctor',
+      senderName: 'Dr. Priya Sharma',
+      originalContent: 'Fever reduction is a positive sign of recovery. For cough, take warm water steam twice daily and continue Levocetirizine at night. If you experience breathing difficulty, contact immediately.',
+      originalLanguage: 'en-IN',
+      translatedContent: 'Bukhar kam hona achhi recovery ka sign hai. Khansi ke liye garam paani ka steam din mein 2 baar lijiye aur Levocetirizine raat ko jari rakhein. Agar saans lene mein takleef ho toh turant contact karein.',
+      translationLanguage: 'hinglish',
+      content: 'Fever reduction is a positive sign of recovery. For cough, take warm water steam twice daily and continue Levocetirizine at night. If you experience breathing difficulty, contact immediately.',
+      language: 'en-IN',
+      messageType: 'text',
+      relatedHealthUpdateId: 'demo-update-001',
+      read: false,
+      createdAt: new Date(Date.now() - 10 * 3600000).toISOString(),
+    },
+  ];
+};
+
+let demoMessages: Message[] = getInitialDemoMessages();
+
+function persistDemoMessages() {
+  try {
+    localStorage.setItem('voiceflow_demo_messages', JSON.stringify(demoMessages));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export const dbService = {
   // --- User Profiles ---
@@ -1415,5 +1479,319 @@ export const dbService = {
       },
       updatedAtServer: serverTimestamp(),
     });
+  },
+
+  // --- Two-Way Patient-Doctor Communication & Messaging ---
+  async sendMessage(msg: Omit<Message, 'id' | 'createdAt'>): Promise<Message> {
+    const conversationId = msg.conversationId || `${msg.patientId}_${msg.doctorId}`;
+    const createdAt = new Date().toISOString();
+    const id = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    const originalContent = msg.originalContent || msg.content;
+    const originalLanguage = msg.originalLanguage || msg.language || 'en-IN';
+    const content = msg.content || msg.translatedContent || originalContent;
+
+    const newMsg: Message = {
+      ...msg,
+      originalContent,
+      originalLanguage,
+      content,
+      id,
+      conversationId,
+      createdAt,
+    };
+
+    if (!db || msg.patientId.startsWith('demo-') || msg.doctorId.startsWith('demo-')) {
+      demoMessages.push(newMsg);
+      persistDemoMessages();
+      try {
+        window.dispatchEvent(new CustomEvent('voiceflow:message-sent', { detail: newMsg }));
+      } catch {
+        // Ignore non-browser contexts
+      }
+      return newMsg;
+    }
+
+    try {
+      await setDoc(doc(db, 'messages', id), sanitizeForFirestore({
+        ...newMsg,
+        createdAtServer: serverTimestamp(),
+      }));
+
+      const convRef = doc(db, 'conversations', conversationId);
+      await setDoc(convRef, sanitizeForFirestore({
+        id: conversationId,
+        patientId: msg.patientId,
+        doctorId: msg.doctorId,
+        lastMessage: msg.content.slice(0, 140),
+        lastMessageTimestamp: createdAt,
+        lastMessageSenderRole: msg.senderRole,
+        updatedAt: createdAt,
+        updatedAtServer: serverTimestamp(),
+      }), { merge: true });
+
+      try {
+        window.dispatchEvent(new CustomEvent('voiceflow:message-sent', { detail: newMsg }));
+      } catch {
+        // Ignore
+      }
+
+      return newMsg;
+    } catch (err) {
+      console.warn('Firestore sendMessage failed, falling back to local demo store:', err);
+      demoMessages.push(newMsg);
+      persistDemoMessages();
+      try {
+        window.dispatchEvent(new CustomEvent('voiceflow:message-sent', { detail: newMsg }));
+      } catch {
+        // Ignore
+      }
+      return newMsg;
+    }
+  },
+
+  async getMessages(patientId: string, doctorId: string): Promise<Message[]> {
+    if (!db || patientId.startsWith('demo-') || doctorId.startsWith('demo-')) {
+      demoMessages = getInitialDemoMessages();
+      return demoMessages
+        .filter((m) => m.patientId === patientId && m.doctorId === doctorId)
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    }
+
+    try {
+      const convId = `${patientId}_${doctorId}`;
+      const q = query(
+        collection(db, 'messages'),
+        where('conversationId', '==', convId),
+        orderBy('createdAt', 'asc')
+      );
+      const snap = await getDocs(q);
+      const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as Message));
+      return list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    } catch (err) {
+      console.warn('Firestore getMessages failed, falling back to local demo store:', err);
+      demoMessages = getInitialDemoMessages();
+      return demoMessages
+        .filter((m) => m.patientId === patientId && m.doctorId === doctorId)
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    }
+  },
+
+  subscribeToMessages(
+    patientId: string,
+    doctorId: string,
+    callback: (messages: Message[]) => void
+  ): () => void {
+    if (!db || patientId.startsWith('demo-') || doctorId.startsWith('demo-')) {
+      const notify = () => {
+        demoMessages = getInitialDemoMessages();
+        const list = demoMessages
+          .filter((m) => m.patientId === patientId && m.doctorId === doctorId)
+          .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+        callback(list);
+      };
+
+      notify();
+
+      const handleCustomEvent = (e: any) => {
+        const d = e.detail;
+        if (!d || (d.patientId === patientId && d.doctorId === doctorId)) {
+          notify();
+        }
+      };
+
+      const handleStorage = (e: StorageEvent) => {
+        if (e.key === 'voiceflow_demo_messages') {
+          notify();
+        }
+      };
+
+      window.addEventListener('voiceflow:message-sent', handleCustomEvent);
+      window.addEventListener('storage', handleStorage);
+
+      return () => {
+        window.removeEventListener('voiceflow:message-sent', handleCustomEvent);
+        window.removeEventListener('storage', handleStorage);
+      };
+    }
+
+    try {
+      const convId = `${patientId}_${doctorId}`;
+      const q = query(
+        collection(db, 'messages'),
+        where('conversationId', '==', convId),
+        orderBy('createdAt', 'asc')
+      );
+
+      const unsubscribe = onSnapshot(
+        q,
+        (snap) => {
+          const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as Message));
+          callback(list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
+        },
+        (err) => {
+          console.warn('Firestore subscribeToMessages failed, falling back to local store:', err);
+          const notify = () => {
+            demoMessages = getInitialDemoMessages();
+            const list = demoMessages
+              .filter((m) => m.patientId === patientId && m.doctorId === doctorId)
+              .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+            callback(list);
+          };
+          notify();
+        }
+      );
+
+      return unsubscribe;
+    } catch {
+      return () => {};
+    }
+  },
+
+  async markMessagesAsRead(patientId: string, doctorId: string, readerRole: 'patient' | 'doctor'): Promise<void> {
+    let hasChanged = false;
+    demoMessages = getInitialDemoMessages();
+    demoMessages.forEach((m) => {
+      if (m.patientId === patientId && m.doctorId === doctorId && m.senderRole !== readerRole && !m.read) {
+        m.read = true;
+        m.readAt = new Date().toISOString();
+        hasChanged = true;
+      }
+    });
+
+    if (hasChanged) {
+      persistDemoMessages();
+      try {
+        window.dispatchEvent(new CustomEvent('voiceflow:message-sent', { detail: { patientId, doctorId, type: 'read' } }));
+      } catch {
+        // Ignore
+      }
+    }
+
+    if (db && !patientId.startsWith('demo-') && !doctorId.startsWith('demo-')) {
+      try {
+        const convId = `${patientId}_${doctorId}`;
+        const q = query(
+          collection(db, 'messages'),
+          where('conversationId', '==', convId),
+          where('senderRole', '!=', readerRole),
+          where('read', '==', false)
+        );
+        const snap = await getDocs(q);
+        const batch = writeBatch(db);
+        snap.docs.forEach((d) => {
+          batch.update(d.ref, { read: true, readAt: new Date().toISOString(), readAtServer: serverTimestamp() });
+        });
+        await batch.commit();
+      } catch (err) {
+        console.warn('Error marking messages as read in Firestore:', err);
+      }
+    }
+  },
+
+  async getUnreadMessageCount(userId: string, role: 'patient' | 'doctor'): Promise<number> {
+    demoMessages = getInitialDemoMessages();
+    if (role === 'patient') {
+      return demoMessages.filter((m) => m.patientId === userId && m.senderRole === 'doctor' && !m.read).length;
+    } else {
+      return demoMessages.filter((m) => m.doctorId === userId && m.senderRole === 'patient' && !m.read).length;
+    }
+  },
+
+  subscribeToUnreadCount(userId: string, role: 'patient' | 'doctor', callback: (count: number) => void): () => void {
+    const compute = () => {
+      demoMessages = getInitialDemoMessages();
+      let count = 0;
+      if (role === 'patient') {
+        count = demoMessages.filter((m) => m.patientId === userId && m.senderRole === 'doctor' && !m.read).length;
+      } else {
+        count = demoMessages.filter((m) => m.doctorId === userId && m.senderRole === 'patient' && !m.read).length;
+      }
+      callback(count);
+    };
+
+    compute();
+
+    const handler = () => compute();
+    window.addEventListener('voiceflow:message-sent', handler);
+    window.addEventListener('storage', handler);
+
+    return () => {
+      window.removeEventListener('voiceflow:message-sent', handler);
+      window.removeEventListener('storage', handler);
+    };
+  },
+
+  async getConversationsForPatient(patientId: string): Promise<Conversation[]> {
+    if (!db || patientId.startsWith('demo-')) {
+      const msgs = getInitialDemoMessages();
+      const map = new Map<string, Conversation>();
+      msgs.forEach((m) => {
+        if (m.patientId === patientId) {
+          const existing = map.get(m.conversationId);
+          if (!existing || new Date(m.createdAt).getTime() > new Date(existing.updatedAt).getTime()) {
+            map.set(m.conversationId, {
+              id: m.conversationId,
+              patientId: m.patientId,
+              patientName: m.senderRole === 'patient' ? m.senderName : 'Demo Patient',
+              doctorId: m.doctorId,
+              doctorName: m.senderRole === 'doctor' ? m.senderName : 'Dr. Priya Sharma',
+              lastMessage: m.content,
+              lastMessageTimestamp: m.createdAt,
+              lastMessageSenderRole: m.senderRole,
+              unreadCountPatient: m.senderRole === 'doctor' && !m.read ? 1 : 0,
+              unreadCountDoctor: m.senderRole === 'patient' && !m.read ? 1 : 0,
+              updatedAt: m.createdAt,
+              createdAt: m.createdAt,
+            });
+          }
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    try {
+      const q = query(collection(db, 'conversations'), where('patientId', '==', patientId));
+      const snap = await getDocs(q);
+      return snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as Conversation));
+    } catch {
+      return [];
+    }
+  },
+
+  async getConversationsForDoctor(doctorId: string): Promise<Conversation[]> {
+    if (!db || doctorId.startsWith('demo-')) {
+      const msgs = getInitialDemoMessages();
+      const map = new Map<string, Conversation>();
+      msgs.forEach((m) => {
+        if (m.doctorId === doctorId) {
+          const existing = map.get(m.conversationId);
+          if (!existing || new Date(m.createdAt).getTime() > new Date(existing.updatedAt).getTime()) {
+            map.set(m.conversationId, {
+              id: m.conversationId,
+              patientId: m.patientId,
+              patientName: m.senderRole === 'patient' ? m.senderName : 'Demo Patient',
+              doctorId: m.doctorId,
+              doctorName: m.senderRole === 'doctor' ? m.senderName : 'Dr. Priya Sharma',
+              lastMessage: m.content,
+              lastMessageTimestamp: m.createdAt,
+              lastMessageSenderRole: m.senderRole,
+              unreadCountPatient: m.senderRole === 'doctor' && !m.read ? 1 : 0,
+              unreadCountDoctor: m.senderRole === 'patient' && !m.read ? 1 : 0,
+              updatedAt: m.createdAt,
+              createdAt: m.createdAt,
+            });
+          }
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    try {
+      const q = query(collection(db, 'conversations'), where('doctorId', '==', doctorId));
+      const snap = await getDocs(q);
+      return snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as Conversation));
+    } catch {
+      return [];
+    }
   },
 };
