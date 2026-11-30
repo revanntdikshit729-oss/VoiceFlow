@@ -11,8 +11,7 @@ import { auth } from './firebase';
 // Support deployed backend URL via environment variable (e.g. VITE_API_URL=https://your-backend.onrender.com)
 // Falls back to '/api' for local development via Vite proxy
 const rawBackendUrl = (
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_BACKEND_URL ||
+  (typeof import.meta !== 'undefined' && (import.meta.env?.VITE_API_URL || import.meta.env?.VITE_BACKEND_URL)) ||
   ''
 ).trim();
 

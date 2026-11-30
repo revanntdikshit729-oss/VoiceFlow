@@ -23,6 +23,7 @@ import { dbService } from '../../services/db';
 import { speechService } from '../../services/speech';
 import { apiService } from '../../services/api';
 import { UserAvatar } from './UserAvatar';
+import { getInstantMedicalTranslation, translateMedicalTextAsync } from '../../services/medicalTranslation';
 
 export interface PatientDoctorChatProps {
   currentRole: 'patient' | 'doctor';
@@ -92,6 +93,8 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [translatingIds, setTranslatingIds] = useState<Set<string>>(new Set());
 
+  const isHindi = (userLanguage || '').toLowerCase().startsWith('hi');
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const activeRecognitionRef = useRef<any>(null);
   const recordingTimerRef = useRef<any>(null);
@@ -121,6 +124,26 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
       }
     };
   }, [patientId, doctorId, currentRole]);
+
+  // Auto-translate doctor messages to userLanguage (e.g. Hindi) if not yet translated
+  useEffect(() => {
+    if (!userLanguage || userLanguage.startsWith('en')) return;
+    messages.forEach((m) => {
+      if (
+        m.senderRole !== currentRole &&
+        !translations[m.id] &&
+        (!m.translationLanguage || !m.translationLanguage.startsWith(userLanguage.split('-')[0]))
+      ) {
+        translateMedicalTextAsync(m.originalContent || m.content, userLanguage, m.originalLanguage || 'en-IN')
+          .then((translated) => {
+            if (translated) {
+              setTranslations((prev) => ({ ...prev, [m.id]: translated }));
+            }
+          })
+          .catch(() => {});
+      }
+    });
+  }, [messages, userLanguage, currentRole]);
 
   // Keep selectedUpdateId synced if prop changes
   useEffect(() => {
@@ -403,14 +426,24 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
   };
 
   // Quick reply prompt chips
-  const doctorQuickChips = [
+  const doctorQuickChips = isHindi ? [
+    'बुखार कम होना एक अच्छा संकेत है। गुनगुना पानी और आराम जारी रखें।',
+    'कृपया अपनी वर्तमान दवा जारी रखें और कल फिर अपडेट रिकॉर्ड करें।',
+    'दिन में दो बार भाप लेने से लगातार खांसी में राहत मिलेगी।',
+    'यदि सांस लेने में कोई तकलीफ या तेज बुखार हो, तो तुरंत संपर्क करें।',
+  ] : [
     'Fever reduction is a positive sign. Continue warm fluids and prescribed rest.',
     'Please continue your current medication dosage and record an update tomorrow.',
     'Steam inhalation twice daily will help relieve the persistent cough.',
     'If you develop any difficulty breathing or high fever, contact immediately.',
   ];
 
-  const patientQuickChips = [
+  const patientQuickChips = isHindi ? [
+    'डॉक्टर साहब, बुखार कम हुआ है लेकिन हल्की खांसी अभी भी है।',
+    'मैं डॉक्टर की सलाह के अनुसार समय पर दवाएं ले रहा/रही हूँ।',
+    'कल की तुलना में आज काफी बेहतर महसूस हो रहा है, धन्यवाद।',
+    'क्या मैं सामान्य भोजन और भाप लेना जारी रख सकता/सकती हूँ?',
+  ] : [
     'Doctor, fever has reduced but mild cough is still present.',
     'I am taking all prescribed medications on time as advised.',
     'Feeling much better today compared to yesterday, thank you.',
@@ -503,15 +536,41 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
             <div className="w-12 h-12 rounded-2xl bg-teal-100 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center mx-auto shadow-sm">
               <MessageSquare className="w-6 h-6" />
             </div>
-            <p className="font-bold text-slate-700 dark:text-slate-300 text-sm">No messages yet</p>
+            <p className="font-bold text-slate-700 dark:text-slate-300 text-sm">
+              {isHindi ? 'अभी कोई संदेश नहीं है' : 'No messages yet'}
+            </p>
             <p className="leading-relaxed">
-              Start the two-way conversation by typing a reply or using the voice microphone button below.
+              {isHindi
+                ? 'नीचे दिए गए वॉइस माइक्रोफ़ोन या टाइप करके अपने डॉक्टर से बातचीत शुरू करें।'
+                : 'Start the two-way conversation by typing a reply or using the voice microphone button below.'}
             </p>
           </div>
         ) : (
           messages.map((msg) => {
             const isMe = msg.senderRole === currentRole;
             const isDoctor = msg.senderRole === 'doctor';
+
+            const getDisplayedMessage = () => {
+              if (userLanguage?.startsWith('en')) {
+                if ((msg.originalLanguage || msg.language || '').startsWith('en')) {
+                  return msg.originalContent || msg.content;
+                }
+                return msg.translatedContent || translations[msg.id] || msg.content;
+              }
+              if (isHindi) {
+                if ((msg.originalLanguage || msg.language || '').startsWith('hi')) {
+                  return msg.originalContent || msg.content;
+                }
+                if (msg.translationLanguage?.startsWith('hi') && msg.translatedContent) {
+                  return msg.translatedContent;
+                }
+                if (translations[msg.id]) {
+                  return translations[msg.id];
+                }
+                return getInstantMedicalTranslation(msg.originalContent || msg.content, 'hi');
+              }
+              return msg.translatedContent || translations[msg.id] || msg.content;
+            };
 
             return (
               <div
@@ -525,9 +584,11 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
                   ) : (
                     <User className="w-3 h-3 text-teal-600" />
                   )}
-                  <span>{isMe ? 'You' : msg.senderName}</span>
+                  <span>{isMe ? (isHindi ? 'आप' : 'You') : msg.senderName}</span>
                   <span>&bull;</span>
-                  <span className="text-[10px] uppercase font-bold text-slate-400">{msg.senderRole}</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400">
+                    {isHindi ? (isDoctor ? 'डॉक्टर' : 'मरीज़') : msg.senderRole}
+                  </span>
                 </div>
 
                 {/* Message Bubble */}
@@ -548,7 +609,7 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
                       }`}
                     >
                       <FileText className="w-3 h-3" />
-                      <span>Re: Health Update ({msg.relatedHealthUpdateId})</span>
+                      <span>{isHindi ? 'संदर्भ: स्वास्थ्य अपडेट' : 'Re: Health Update'} ({msg.relatedHealthUpdateId})</span>
                     </div>
                   )}
 
@@ -562,12 +623,12 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
                   >
                     <div className="flex items-center justify-between text-[10px] font-bold tracking-wide">
                       <span className="uppercase flex items-center gap-1 opacity-90">
-                        <span>Original Statement</span>
+                        <span>{isHindi ? 'मूल कथन' : 'Original Statement'}</span>
                         <span>({getLanguageName(msg.originalLanguage || msg.language)})</span>
                       </span>
                       {msg.originalAudioUrl && (
                         <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-semibold">
-                          Audio Recorded
+                          {isHindi ? 'ऑडियो रिकॉर्डेड' : 'Audio Recorded'}
                         </span>
                       )}
                     </div>
@@ -590,8 +651,8 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
                         {playingKey === `${msg.id}_orig` ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                         <span>
                           {playingKey === `${msg.id}_orig`
-                            ? 'Playing Original...'
-                            : `Play Original Audio (${getLanguageName(msg.originalLanguage || msg.language)})`}
+                            ? (isHindi ? 'मूल ऑडियो बज रहा है...' : 'Playing Original...')
+                            : `${isHindi ? 'मूल ऑडियो सुनें' : 'Play Original Audio'} (${getLanguageName(msg.originalLanguage || msg.language)})`}
                         </span>
                       </button>
                     </div>
@@ -608,12 +669,12 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
                     <div className="flex items-center justify-between text-[10px] font-bold tracking-wide">
                       <span className="uppercase flex items-center gap-1">
                         <Sparkles className="w-3 h-3 text-amber-300" />
-                        <span>Translated Message</span>
+                        <span>{isHindi ? 'अनुवादित संदेश' : 'Translated Message'}</span>
                         <span>({getLanguageName(msg.translationLanguage || userLanguage)})</span>
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap select-text font-medium">
-                      {msg.translatedContent || translations[msg.id] || msg.content}
+                      {getDisplayedMessage()}
                     </p>
                     <div className="pt-1 flex items-center gap-2">
                       <button
@@ -631,8 +692,8 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
                         {playingKey === `${msg.id}_trans` ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                         <span>
                           {playingKey === `${msg.id}_trans`
-                            ? 'Playing Translation...'
-                            : `Play Translated Audio (${getLanguageName(msg.translationLanguage || userLanguage)})`}
+                            ? (isHindi ? 'अनुवादित ऑडियो बज रहा है...' : 'Playing Translation...')
+                            : `${isHindi ? 'अनुवादित ऑडियो सुनें' : 'Play Translated Audio'} (${getLanguageName(msg.translationLanguage || userLanguage)})`}
                         </span>
                       </button>
 
@@ -649,7 +710,7 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
                           ) : (
                             <Languages className="w-3 h-3" />
                           )}
-                          <span>Translate</span>
+                          <span>{isHindi ? 'अनुवाद करें' : 'Translate'}</span>
                         </button>
                       )}
                     </div>
@@ -754,7 +815,9 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-red-600 animate-ping" />
               <span className="font-bold">
-                Listening in {userLanguage} ({recordingSeconds}s)... Speak clearly into microphone
+                {isHindi
+                  ? `माइक सुन रहा है (${recordingSeconds}s)... स्पष्ट आवाज़ में बोलें`
+                  : `Listening in ${userLanguage} (${recordingSeconds}s)... Speak clearly into microphone`}
               </span>
             </div>
             <button
@@ -763,7 +826,7 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
               className="px-3 py-1 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer active:scale-95"
             >
               <Square className="w-3.5 h-3.5" />
-              <span>Stop Recording</span>
+              <span>{isHindi ? 'रिकॉर्डिंग रोकें' : 'Stop Recording'}</span>
             </button>
           </div>
         )}
@@ -776,10 +839,10 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
               onChange={(e) => setInputText(e.target.value)}
               placeholder={
                 isRecording
-                  ? 'Transcribing your voice in real time...'
+                  ? (isHindi ? 'आपकी आवाज़ का रीयल-टाइम ट्रांसक्रिप्शन हो रहा है...' : 'Transcribing your voice in real time...')
                   : currentRole === 'doctor'
-                  ? 'Type clinical reply or press microphone to record voice...'
-                  : 'Type your message to doctor or press microphone to speak...'
+                  ? (isHindi ? 'क्लिनिकल उत्तर टाइप करें या आवाज़ रिकॉर्ड करने के लिए माइक दबाएं...' : 'Type clinical reply or press microphone to record voice...')
+                  : (isHindi ? 'डॉक्टर को अपना संदेश टाइप करें या बोलने के लिए माइक दबाएं...' : 'Type your message to doctor or press microphone to speak...')
               }
               rows={2}
               className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 text-xs sm:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-teal-500 transition-all font-sans"
@@ -801,7 +864,7 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
           <button
             type="button"
             onClick={isRecording ? handleStopVoiceRecording : handleStartVoiceRecording}
-            title={isRecording ? 'Stop Recording' : 'Record voice reply'}
+            title={isRecording ? (isHindi ? 'रिकॉर्डिंग रोकें' : 'Stop Recording') : (isHindi ? 'वॉइस संदेश रिकॉर्ड करें' : 'Record voice reply')}
             className={`p-3.5 rounded-2xl text-white font-bold transition-all shadow-md cursor-pointer active:scale-95 shrink-0 flex items-center justify-center ${
               isRecording
                 ? 'bg-red-600 hover:bg-red-700 ring-4 ring-red-500/20 animate-pulse'
@@ -815,6 +878,7 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
           <button
             type="submit"
             disabled={sending || !inputText.trim()}
+            title={isHindi ? 'भेजें' : 'Send'}
             className={`p-3.5 rounded-2xl text-white font-bold transition-all shadow-md shrink-0 flex items-center justify-center ${
               currentRole === 'doctor'
                 ? 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/20'
@@ -829,7 +893,9 @@ export const PatientDoctorChat: React.FC<PatientDoctorChatProps> = ({
         <p className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
           <HelpCircle className="w-3.5 h-3.5" />
           <span>
-            Voice replies are automatically transcribed. You can edit the text before sending. Translations are provided via Clinical AI.
+            {isHindi
+              ? 'वॉइस संदेश स्वतः ट्रांसक्राइब हो जाते हैं। भेजने से पहले आप टेक्स्ट को संपादित कर सकते हैं। अनुवाद क्लिनिकल एआई द्वारा प्रदान किए जाते हैं।'
+              : 'Voice replies are automatically transcribed. You can edit the text before sending. Translations are provided via Clinical AI.'}
           </span>
         </p>
       </div>

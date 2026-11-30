@@ -55,6 +55,7 @@ import { ProfilePhotoUpload } from '../profile/ProfilePhotoUpload';
 import { DoctorDirectory } from '../doctor/DoctorDirectory';
 import { DoctorProfileModal } from '../doctor/DoctorProfileModal';
 import { PatientDoctorChat } from '../common/PatientDoctorChat';
+import { getLocalizedConsultation } from '../../services/medicalTranslation';
 
 type InteractionState = 'idle' | 'listening' | 'processing' | 'reviewing' | 'confirmed';
 type ActiveTab = 'voice_update' | 'timeline' | 'messages' | 'find_doctors' | 'connected_doctors' | 'doctor_connections' | 'profile';
@@ -951,10 +952,10 @@ export const PatientDashboard: React.FC = () => {
             }`}
         >
           <MessageSquare className="w-4 h-4" />
-          <span>Messages & Replies</span>
+          <span>{appLanguage === 'hi' ? 'डॉक्टर संदेश एवं उत्तर' : 'Messages & Replies'}</span>
           {unreadMessagesCount > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-extrabold flex items-center justify-center">
-              {unreadMessagesCount} new
+              {unreadMessagesCount} {appLanguage === 'hi' ? 'नए' : 'new'}
             </span>
           )}
         </button>
@@ -1032,22 +1033,25 @@ export const PatientDashboard: React.FC = () => {
           </div>
 
           {/* Active Medical Baseline Notice */}
-          {initialBaseline ? (
-            <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-xs text-blue-900 dark:text-blue-200 flex items-center justify-between gap-4">
-              <div className="space-y-0.5">
-                <div className="font-bold flex items-center gap-1.5 text-blue-700 dark:text-blue-300">
-                  <Stethoscope className="w-4 h-4" />
-                  <span>{t.activeBaselineConnected} ({t.baselineDoctorPrefix} {initialBaseline.doctorName || 'Practitioner'})</span>
+          {initialBaseline ? (() => {
+            const locBaseline = getLocalizedConsultation(initialBaseline, appLanguage);
+            return (
+              <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-xs text-blue-900 dark:text-blue-200 flex items-center justify-between gap-4">
+                <div className="space-y-0.5">
+                  <div className="font-bold flex items-center gap-1.5 text-blue-700 dark:text-blue-300">
+                    <Stethoscope className="w-4 h-4" />
+                    <span>{t.activeBaselineConnected} ({t.baselineDoctorPrefix} {initialBaseline.doctorName || (appLanguage === 'hi' ? 'चिकित्सक' : 'Practitioner')})</span>
+                  </div>
+                  <p className="text-[11px] text-blue-600/90 dark:text-blue-300/80">
+                    {t.diagnosisPrefix}: <strong>{locBaseline.diagnosis}</strong> • {t.baselineSymptomsPrefix}: {initialBaseline.baselineSymptoms?.map((s) => s.symptom).join(', ')}
+                  </p>
                 </div>
-                <p className="text-[11px] text-blue-600/90 dark:text-blue-300/80">
-                  {t.diagnosisPrefix}: <strong>{initialBaseline.diagnosis}</strong> • {t.baselineSymptomsPrefix}: {initialBaseline.baselineSymptoms?.map((s) => s.symptom).join(', ')}
-                </p>
+                <span className="text-[10px] bg-blue-200/60 dark:bg-blue-900 px-2.5 py-1 rounded-full font-bold uppercase tracking-wider shrink-0 text-blue-800 dark:text-blue-200">
+                  {t.medicalBaselineActiveBadge}
+                </span>
               </div>
-              <span className="text-[10px] bg-blue-200/60 dark:bg-blue-900 px-2.5 py-1 rounded-full font-bold uppercase tracking-wider shrink-0 text-blue-800 dark:text-blue-200">
-                {t.medicalBaselineActiveBadge}
-              </span>
-            </div>
-          ) : (
+            );
+          })() : (
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-slate-400" />
@@ -1561,6 +1565,7 @@ export const PatientDashboard: React.FC = () => {
                       {isBaseline || isConsult ? (
                         (() => {
                           const consult = entry.data as Consultation;
+                          const locConsult = getLocalizedConsultation(consult, appLanguage);
                           return (
                             <div className="space-y-3 text-xs">
                               <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-blue-900/40 space-y-1">
@@ -1568,17 +1573,17 @@ export const PatientDashboard: React.FC = () => {
                                   {t.diagnosisPrefix}
                                 </span>
                                 <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                                  {consult.diagnosis || 'Diagnosis recorded'}
+                                  {locConsult.diagnosis}
                                 </p>
                               </div>
 
-                              {consult.chiefComplaints?.length > 0 && (
+                              {locConsult.chiefComplaints?.length > 0 && (
                                 <div>
                                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                                     {t.chiefComplaintsTitle}:
                                   </span>
                                   <div className="flex flex-wrap gap-1.5 mt-1">
-                                    {consult.chiefComplaints.map((c, i) => (
+                                    {locConsult.chiefComplaints.map((c, i) => (
                                       <span
                                         key={i}
                                         className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-300"
@@ -1605,7 +1610,7 @@ export const PatientDashboard: React.FC = () => {
                                           {bs.symptom}
                                         </span>
                                         <span className="text-slate-500 capitalize">
-                                          {bs.severity} {bs.notes && `• ${bs.notes}`}
+                                          {bs.severity} {locConsult.baselineSymptomsNotes[i] ? `• ${locConsult.baselineSymptomsNotes[i]}` : (bs.notes && `• ${bs.notes}`)}
                                         </span>
                                       </div>
                                     ))}
@@ -1614,17 +1619,24 @@ export const PatientDashboard: React.FC = () => {
                               )}
 
                               <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 space-y-1">
-                                <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
-                                  {t.treatmentPlanTitle}
-                                </span>
-                                <p className="text-xs text-emerald-950 dark:text-emerald-100 whitespace-pre-line">
-                                  {consult.treatmentPlan || 'As advised during consultation.'}
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+                                    {t.treatmentPlanTitle}
+                                  </span>
+                                  {locConsult.isTranslated && (
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-bold uppercase">
+                                      {appLanguage.toUpperCase()}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-emerald-950 dark:text-emerald-100 whitespace-pre-line leading-relaxed">
+                                  {locConsult.treatmentPlan}
                                 </p>
                               </div>
 
                               {consult.followUpAdvice && (
                                 <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                                  <strong>{t.followUpAdviceTitle}:</strong> {consult.followUpAdvice}
+                                  <strong>{t.followUpAdviceTitle}:</strong> {locConsult.followUpAdvice}
                                 </div>
                               )}
 
@@ -1771,22 +1783,26 @@ export const PatientDashboard: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>Doctor Messages & Clinical Replies</span>
+                    <span>{appLanguage === 'hi' ? 'डॉक्टर संदेश एवं परामर्श उत्तर' : 'Doctor Messages & Clinical Replies'}</span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 uppercase tracking-wide">
-                      Two-Way Channel
+                      {appLanguage === 'hi' ? 'द्वि-पक्षीय चैनल' : 'Two-Way Channel'}
                     </span>
                   </h2>
                 </div>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Receive replies from your doctor, listen to spoken audio advice, and ask follow-up questions using voice or text.
+                {appLanguage === 'hi'
+                  ? 'अपने डॉक्टर से परामर्श और उत्तर प्राप्त करें, ऑडियो सलाह सुनें, और आवाज़ या टेक्स्ट से सवाल पूछें।'
+                  : 'Receive replies from your doctor, listen to spoken audio advice, and ask follow-up questions using voice or text.'}
               </p>
             </div>
 
             {/* Doctor Selector if multiple connected */}
             {connectedDoctors.length > 1 && (
               <div className="flex items-center gap-2">
-                <label className="text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0">Doctor:</label>
+                <label className="text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                  {appLanguage === 'hi' ? 'डॉक्टर:' : 'Doctor:'}
+                </label>
                 <select
                   value={activeChatDoctor?.doctorId || ''}
                   onChange={(e) => setSelectedChatDoctorId(e.target.value)}
@@ -1809,10 +1825,12 @@ export const PatientDashboard: React.FC = () => {
               </div>
               <div className="space-y-1">
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  No Connected Doctor
+                  {appLanguage === 'hi' ? 'कोई डॉक्टर कनेक्ट नहीं है' : 'No Connected Doctor'}
                 </h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Connect with a specialist physician in the Doctors Directory to enable direct two-way messaging and voice replies.
+                  {appLanguage === 'hi'
+                    ? 'द्वि-पक्षीय संदेश और वॉइस सलाह के लिए डॉक्टर डायरेक्टरी से किसी विशेषज्ञ चिकित्सक से जुड़ें।'
+                    : 'Connect with a specialist physician in the Doctors Directory to enable direct two-way messaging and voice replies.'}
                 </p>
               </div>
               <button
@@ -1820,7 +1838,7 @@ export const PatientDashboard: React.FC = () => {
                 onClick={() => setActiveTab('find_doctors')}
                 className="px-5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md transition-all cursor-pointer active:scale-95"
               >
-                Browse Doctors Directory
+                {appLanguage === 'hi' ? 'डॉक्टर डायरेक्टरी देखें' : 'Browse Doctors Directory'}
               </button>
             </div>
           ) : (
@@ -2440,6 +2458,7 @@ export const PatientDashboard: React.FC = () => {
             {/* Modal Body: Consultation */}
             {(selectedTimelineEntry.type === 'initial_baseline' || selectedTimelineEntry.type === 'followup_consultation') && (() => {
               const consult = selectedTimelineEntry.data as Consultation;
+              const locConsult = getLocalizedConsultation(consult, appLanguage);
               return (
                 <div className="space-y-4 text-xs">
                   <div className="flex items-center gap-2">
@@ -2447,7 +2466,7 @@ export const PatientDashboard: React.FC = () => {
                       {consult.isInitialBaseline ? t.entryInitialConsultation : t.entryFollowUpConsultation}
                     </span>
                     <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Dr. {consult.doctorName || 'Doctor'}
+                      {t.baselineDoctorPrefix} {consult.doctorName || (appLanguage === 'hi' ? 'चिकित्सक' : 'Doctor')}
                     </span>
                   </div>
 
@@ -2456,17 +2475,17 @@ export const PatientDashboard: React.FC = () => {
                       {t.diagnosisPrefix}
                     </span>
                     <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                      {consult.diagnosis || 'Clinical Diagnosis Recorded'}
+                      {locConsult.diagnosis}
                     </p>
                   </div>
 
-                  {consult.chiefComplaints?.length > 0 && (
+                  {locConsult.chiefComplaints?.length > 0 && (
                     <div>
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                         {t.chiefComplaintsTitle}:
                       </span>
                       <div className="flex flex-wrap gap-1.5">
-                        {consult.chiefComplaints.map((c, i) => (
+                        {locConsult.chiefComplaints.map((c, i) => (
                           <span key={i} className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium">
                             {c}
                           </span>
@@ -2484,7 +2503,7 @@ export const PatientDashboard: React.FC = () => {
                         {consult.baselineSymptoms.map((bs, i) => (
                           <div key={i} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex justify-between text-xs">
                             <span className="font-semibold text-slate-900 dark:text-white">{bs.symptom}</span>
-                            <span className="text-slate-500 capitalize">{bs.severity} {bs.notes && `• ${bs.notes}`}</span>
+                            <span className="text-slate-500 capitalize">{bs.severity} {locConsult.baselineSymptomsNotes[i] ? `• ${locConsult.baselineSymptomsNotes[i]}` : (bs.notes && `• ${bs.notes}`)}</span>
                           </div>
                         ))}
                       </div>
@@ -2492,17 +2511,24 @@ export const PatientDashboard: React.FC = () => {
                   )}
 
                   <div className="p-3.5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 space-y-1">
-                    <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
-                      {t.treatmentPlanTitle}
-                    </span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
+                        {t.treatmentPlanTitle}
+                      </span>
+                      {locConsult.isTranslated && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 font-bold uppercase">
+                          {appLanguage.toUpperCase()}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-emerald-950 dark:text-emerald-100 whitespace-pre-line leading-relaxed">
-                      {consult.treatmentPlan || 'As advised during consultation.'}
+                      {locConsult.treatmentPlan}
                     </p>
                   </div>
 
                   {consult.followUpAdvice && (
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
-                      <strong>{t.followUpAdviceTitle}:</strong> {consult.followUpAdvice}
+                      <strong>{t.followUpAdviceTitle}:</strong> {locConsult.followUpAdvice}
                     </div>
                   )}
                 </div>
