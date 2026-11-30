@@ -1,12 +1,34 @@
 # VoiceFlow – Speak Naturally. Get Understood Medically.
 
-A voice-first, multilingual healthcare platform designed for Indian patients and doctors.
+A voice-first, universal multilingual healthcare platform designed for Indian patients and doctors across 13 Indian languages.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frevanntdikshit729-oss%2FVF)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/revanntdikshit729-oss/VF)
 
 ## 🩺 Overview
 
-VoiceFlow enables patients to communicate health updates naturally using speech in **Hindi**, **Indian English**, and **Hinglish** (code-mixed). The application securely structures and summarizes their statements using Google's **Gemini 1.5 Flash API**, reads back the summary via Text-to-Speech (TTS), permits voice-based and text-based corrections, and commits updates to **Cloud Firestore** only upon explicit patient confirmation.
+VoiceFlow enables patients to communicate health updates naturally using speech across **all 13 major Indian languages** (English, Hindi, Hinglish, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, and Assamese). The application securely structures and summarizes their statements using Google's **Gemini Flash API**, reads back the summary via natural Text-to-Speech (TTS), permits voice-based and text-based corrections, and commits updates to **Cloud Firestore** only upon explicit patient confirmation.
 
-Authorized doctors receive a **Doctor's Memory Brief** and chronological comparison against their initial baseline consultation, surfacing improved, persistent, and newly reported symptoms in a 10-second glance.
+Authorized doctors receive a **Doctor's Memory Brief** and chronological comparison against their initial baseline consultation, surfacing improved, persistent, and newly reported symptoms at a glance, along with a full two-way clinical messaging and voice reply system.
+
+---
+
+## ☁️ One-Click Cloud Deployment
+
+### 1. Deploy on Vercel (Frontend Client)
+1. Click the **[Deploy with Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frevanntdikshit729-oss%2FVF)** button or visit [vercel.com/new](https://vercel.com/new).
+2. Sign in with your GitHub account (`revanntdikshit729-oss`) or Google account (`revanntdikshit729@gmail.com`).
+3. Select the `revanntdikshit729-oss/VF` repository.
+4. Set Environment Variable:
+   - `VITE_API_URL`: Your deployed backend URL (e.g. from Render: `https://voiceflow-app-xxxx.onrender.com`)
+5. Click **Deploy**. Vercel will build and serve the application globally with automatic SSL.
+
+### 2. Deploy on Render (Full-Stack Unified Web Service)
+1. Click the **[Deploy to Render](https://render.com/deploy?repo=https://github.com/revanntdikshit729-oss/VF)** button or visit [dashboard.render.com](https://dashboard.render.com).
+2. Sign in with GitHub or your Google account.
+3. Select **New + -> Blueprint** and choose `revanntdikshit729-oss/VF`.
+4. Render automatically detects `render.yaml` and deploys both the Express backend and React Vite client as a unified production service.
+5. (Optional) Provide your `GEMINI_API_KEY` in Render Environment Variables if you want cloud Gemini NLP (runs in zero-key offline demo mode automatically if omitted).
 
 ---
 
