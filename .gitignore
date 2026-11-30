@@ -45,3 +45,5 @@ Thumbs.db
 # Internal / Temporary Scratch Directories
 scratch/
 .system_generated/
+
+.vercel
