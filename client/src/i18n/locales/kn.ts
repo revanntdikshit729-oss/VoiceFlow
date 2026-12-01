@@ -96,6 +96,7 @@ export const kn: TranslationDictionary = {
   reviewNow: "ಪರಿಶೀಲಿಸಿ",
   tabRecordHealthUpdate: "ಆರೋಗ್ಯ ನವೀಕರಣ ದಾಖಲಿಸಿ",
   tabMedicalTimeline: "ವೈದ್ಯಕೀಯ ಸಮಯರೇಖೆ",
+  tabMessages: "ಸಂದೇಶಗಳು ಮತ್ತು ಉತ್ತರಗಳು",
   tabConnectedDoctors: "ಸಂಪರ್ಕಿತ ವೈದ್ಯರು",
   tabProfileAndSettings: "ಪ್ರೊಫೈಲ್ ಮತ್ತು ಭಾಷಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
   voiceAndInterfaceLang: "ಧ್ವನಿ ಮತ್ತು ಇಂಟರ್ಫೇಸ್ ಭಾಷೆ",

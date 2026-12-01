@@ -7,6 +7,7 @@ import {
   SymptomStatus,
 } from '../types';
 import { auth } from './firebase';
+import { translateOfflineClinicalText, isSameLanguage } from './offlineTranslation';
 
 // Support deployed backend URL via environment variable (e.g. VITE_API_URL=https://your-backend.onrender.com)
 // Falls back to '/api' for local development via Vite proxy
@@ -141,12 +142,12 @@ export function generateLocalDemoStructuredSummary(params: {
   const pref = (params.preferredLanguage || params.language || 'en').toLowerCase();
   let patientNote = '';
   const symptomsList = symptoms.map(s => s.symptom).join(', ');
-  if (pref.startsWith('hi')) {
+  if (pref === 'hinglish') {
+    patientNote = `Aapne bataya ki aapko ${symptomsList} ke symptoms feel ho rahe hain.`;
+  } else if (pref.startsWith('hi')) {
     patientNote = `आपने बताया कि आपको ${symptomsList} के लक्षण महसूस हो रहे हैं।`;
   } else if (pref.startsWith('mr')) {
     patientNote = `आपण सांगितले की आपल्याला ${symptomsList} ची लक्षणे जाणवत आहेत.`;
-  } else if (pref === 'hinglish') {
-    patientNote = `Aapne bataya ki aapko ${symptomsList} ke symptoms feel ho rahe hain.`;
   } else if (pref.startsWith('bn')) {
     patientNote = `আপনি জানিয়েছেন যে আপনার ${symptomsList} এর লক্ষণ দেখা দিয়েছে।`;
   } else if (pref.startsWith('ta')) {
@@ -203,12 +204,12 @@ export function generateLocalDemoCorrection(params: {
 
   const pref = (params.preferredLanguage || params.language || 'en').toLowerCase();
   let confirmation = '';
-  if (pref.startsWith('hi')) {
+  if (pref === 'hinglish') {
+    confirmation = `Theek hai, maine aapke correction ke mutabik update kar diya hai. Kya ab ye bilkul sahi hai?`;
+  } else if (pref.startsWith('hi')) {
     confirmation = `ठीक है, मैंने आपके सुधार के अनुसार विवरण अपडेट कर दिया है। क्या अब यह बिल्कुल सही है?`;
   } else if (pref.startsWith('mr')) {
     confirmation = `ठीक आहे, मी तुमच्या दुरुस्तीनुसार तपशील अपडेट केला आहे. आता सर्व योग्य आहे का?`;
-  } else if (pref === 'hinglish') {
-    confirmation = `Theek hai, maine aapke correction ke mutabik update kar diya hai. Kya ab ye bilkul sahi hai?`;
   } else {
     confirmation = `Your correction has been applied to your health summary. Please verify if everything looks accurate.`;
   }
@@ -411,6 +412,16 @@ export const apiService = {
     patientName?: string;
     context?: string;
   }): Promise<{ success: boolean; translatedText: string; sourceLanguage?: string; targetLanguage: string; targetLanguageLabel: string; isDemoMode?: boolean }> {
+    if (params.sourceLanguage && isSameLanguage(params.sourceLanguage, params.targetLanguage)) {
+      return {
+        success: true,
+        translatedText: params.text,
+        sourceLanguage: params.sourceLanguage,
+        targetLanguage: params.targetLanguage,
+        targetLanguageLabel: params.targetLanguage,
+      };
+    }
+
     try {
       const headers = await getAuthHeaders();
       const res = await fetch(`${API_BASE}/ai/translate`, {
@@ -419,7 +430,7 @@ export const apiService = {
         body: JSON.stringify(params),
       });
 
-      return await safeParseApiResponse<{
+      const parsed = await safeParseApiResponse<{
         success: boolean;
         translatedText: string;
         sourceLanguage?: string;
@@ -427,14 +438,38 @@ export const apiService = {
         targetLanguageLabel: string;
         isDemoMode?: boolean;
       }>(res, 'Failed to translate text.');
+
+      // Ensure offline/demo fallback actually translates if server returned verbatim source across differing languages
+      if (
+        parsed.isDemoMode &&
+        parsed.translatedText.trim() === params.text.trim() &&
+        !isSameLanguage(params.sourceLanguage || 'auto', params.targetLanguage)
+      ) {
+        return {
+          ...parsed,
+          translatedText: translateOfflineClinicalText(
+            params.text,
+            params.targetLanguage,
+            params.sourceLanguage,
+            params.roleContext
+          ),
+        };
+      }
+      return parsed;
     } catch (err: any) {
-      console.warn('[apiService] Backend translation unavailable. Using local fallback:', err.message);
+      console.warn('[apiService] Backend translation unavailable. Using local offline fallback:', err.message);
       return {
         success: true,
-        translatedText: params.text,
+        translatedText: translateOfflineClinicalText(
+          params.text,
+          params.targetLanguage,
+          params.sourceLanguage,
+          params.roleContext
+        ),
         sourceLanguage: params.sourceLanguage || 'en',
         targetLanguage: params.targetLanguage,
         targetLanguageLabel: params.targetLanguage,
+        isDemoMode: true,
       };
     }
   },

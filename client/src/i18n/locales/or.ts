@@ -96,6 +96,7 @@ export const or: TranslationDictionary = {
   reviewNow: "ଯାଞ୍ଚ କରନ୍ତୁ",
   tabRecordHealthUpdate: "ସ୍ୱାସ୍ଥ୍ୟ ତଥ୍ୟ ରେକର୍ଡ କରନ୍ତୁ",
   tabMedicalTimeline: "ଡାକ୍ତରୀ ସମୟରେଖା",
+  tabMessages: "ବାର୍ତ୍ତା ଏବଂ ଉତ୍ତର",
   tabConnectedDoctors: "ଯୋଡ଼ି ହୋଇଥିବା ଡାକ୍ତର",
   tabProfileAndSettings: "ପ୍ରୋଫାଇଲ୍ ଏବଂ ଭାଷା ସେଟିଙ୍ଗସ୍",
   voiceAndInterfaceLang: "ସ୍ୱର ଏବଂ ଆପ୍ ଭାଷା",

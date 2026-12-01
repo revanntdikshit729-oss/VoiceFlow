@@ -96,6 +96,7 @@ export const hinglish: TranslationDictionary = {
   reviewNow: "Review Karein",
   tabRecordHealthUpdate: "Health Update Record Karein",
   tabMedicalTimeline: "Medical Timeline",
+  tabMessages: "Messages & Replies",
   tabConnectedDoctors: "Connected Doctors",
   tabProfileAndSettings: "Profile & Settings",
   voiceAndInterfaceLang: "Voice & Interface Language",

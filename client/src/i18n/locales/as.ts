@@ -96,6 +96,7 @@ export const as: TranslationDictionary = {
   reviewNow: "পৰীক্ষা কৰক",
   tabRecordHealthUpdate: "স্বাস্থ্য তথ্য ৰেকৰ্ড কৰক",
   tabMedicalTimeline: "চিকিৎসা সময়ৰেখা",
+  tabMessages: "বাৰ্তা আৰু উত্তৰ",
   tabConnectedDoctors: "সংযুক্ত চিকিৎসক",
   tabProfileAndSettings: "প্ৰফাইল আৰু ভাষা ছেটিংছ",
   voiceAndInterfaceLang: "কণ্ঠ আৰু এপৰ ভাষা",

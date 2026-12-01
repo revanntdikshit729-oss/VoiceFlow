@@ -124,7 +124,7 @@ export interface TranslationDictionary {
   reviewNow: string;
   tabRecordHealthUpdate: string;
   tabMedicalTimeline: string;
-  tabMessages?: string;
+  tabMessages: string;
   tabConnectedDoctors: string;
   tabProfileAndSettings: string;
   voiceAndInterfaceLang: string;

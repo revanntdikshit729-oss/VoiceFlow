@@ -56,6 +56,7 @@ import { DoctorDirectory } from '../doctor/DoctorDirectory';
 import { DoctorProfileModal } from '../doctor/DoctorProfileModal';
 import { PatientDoctorChat } from '../common/PatientDoctorChat';
 import { getLocalizedConsultation } from '../../services/medicalTranslation';
+import { messagingTranslations } from '../../i18n/messagingTranslations';
 
 type InteractionState = 'idle' | 'listening' | 'processing' | 'reviewing' | 'confirmed';
 type ActiveTab = 'voice_update' | 'timeline' | 'messages' | 'find_doctors' | 'connected_doctors' | 'doctor_connections' | 'profile';
@@ -80,6 +81,7 @@ export const PatientDashboard: React.FC = () => {
   // Voice Interaction States
   const [interactionState, setInteractionState] = useState<InteractionState>('idle');
   const t = translations[appLanguage] || translations.en;
+  const mt = messagingTranslations[appLanguage] || messagingTranslations.en;
   const roleLabels = getLocalizedRoleButtons(appLanguage);
   const selectedLocale = appLanguageToLocale(appLanguage);
 
@@ -554,7 +556,7 @@ export const PatientDashboard: React.FC = () => {
       }
       if (action.intent === 'OPEN_MESSAGES' as any) {
         setActiveTab('messages');
-        speakFeedback('Opening Doctor Messages and Replies.');
+        speakFeedback(getSpokenFeedbackForIntent('OPEN_MESSAGES', appLanguage));
         return true;
       }
       if (action.intent === 'FIND_DOCTOR_VOICE' && action.doctorNameQuery) {
@@ -740,6 +742,7 @@ export const PatientDashboard: React.FC = () => {
       if ((r.status === 'approved' || r.status === 'accepted') && r.doctorId) {
         if (!seenDoctorIds.has(r.doctorId)) {
           seenDoctorIds.add(r.doctorId);
+          const found = allDoctors.find((d) => d.doctorId === r.doctorId);
           list.push({
             id: r.id,
             doctorId: r.doctorId,
@@ -749,7 +752,8 @@ export const PatientDashboard: React.FC = () => {
             doctorRegNumber: r.doctorRegNumber,
             doctorPhotoURL: r.doctorPhotoURL,
             connectedAt: r.updatedAt || r.createdAt,
-          });
+            preferredLanguage: found?.preferredLanguage,
+          } as any);
         }
       }
     }
@@ -773,7 +777,8 @@ export const PatientDashboard: React.FC = () => {
             doctorClinic: found?.clinicOrHospital || 'Hospital / Clinic',
             doctorRegNumber: found?.registrationNumber || 'VERIFIED',
             doctorPhotoURL: found?.photoURL,
-          });
+            preferredLanguage: found?.preferredLanguage,
+          } as any);
         }
       }
     }
@@ -952,10 +957,10 @@ export const PatientDashboard: React.FC = () => {
             }`}
         >
           <MessageSquare className="w-4 h-4" />
-          <span>{appLanguage === 'hi' ? 'डॉक्टर संदेश एवं उत्तर' : 'Messages & Replies'}</span>
+          <span>{t.tabMessages}</span>
           {unreadMessagesCount > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-extrabold flex items-center justify-center">
-              {unreadMessagesCount} {appLanguage === 'hi' ? 'नए' : 'new'}
+              {unreadMessagesCount} {mt.newBadge}
             </span>
           )}
         </button>
@@ -1782,18 +1787,16 @@ export const PatientDashboard: React.FC = () => {
                   <MessageSquare className="w-5 h-5 text-teal-600 dark:text-teal-400" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>{appLanguage === 'hi' ? 'डॉक्टर संदेश एवं परामर्श उत्तर' : 'Doctor Messages & Clinical Replies'}</span>
+                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                    <span>{mt.patientMessagesTitle}</span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 uppercase tracking-wide">
-                      {appLanguage === 'hi' ? 'द्वि-पक्षीय चैनल' : 'Two-Way Channel'}
+                      {mt.patientMessagesBadge}
                     </span>
                   </h2>
                 </div>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {appLanguage === 'hi'
-                  ? 'अपने डॉक्टर से परामर्श और उत्तर प्राप्त करें, ऑडियो सलाह सुनें, और आवाज़ या टेक्स्ट से सवाल पूछें।'
-                  : 'Receive replies from your doctor, listen to spoken audio advice, and ask follow-up questions using voice or text.'}
+                {mt.patientMessagesSubtitle}
               </p>
             </div>
 
@@ -1801,7 +1804,7 @@ export const PatientDashboard: React.FC = () => {
             {connectedDoctors.length > 1 && (
               <div className="flex items-center gap-2">
                 <label className="text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0">
-                  {appLanguage === 'hi' ? 'डॉक्टर:' : 'Doctor:'}
+                  {mt.doctorSelectorLabel}
                 </label>
                 <select
                   value={activeChatDoctor?.doctorId || ''}
@@ -1810,7 +1813,7 @@ export const PatientDashboard: React.FC = () => {
                 >
                   {connectedDoctors.map((doc: any) => (
                     <option key={doc.doctorId} value={doc.doctorId}>
-                      Dr. {doc.doctorName} ({doc.doctorSpecialization})
+                      {mt.doctorPrefix} {doc.doctorName.replace(/^Dr\.?\s+/i, '')} ({doc.doctorSpecialization})
                     </option>
                   ))}
                 </select>
@@ -1825,12 +1828,10 @@ export const PatientDashboard: React.FC = () => {
               </div>
               <div className="space-y-1">
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  {appLanguage === 'hi' ? 'कोई डॉक्टर कनेक्ट नहीं है' : 'No Connected Doctor'}
+                  {mt.noConnectedDoctorTitle}
                 </h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  {appLanguage === 'hi'
-                    ? 'द्वि-पक्षीय संदेश और वॉइस सलाह के लिए डॉक्टर डायरेक्टरी से किसी विशेषज्ञ चिकित्सक से जुड़ें।'
-                    : 'Connect with a specialist physician in the Doctors Directory to enable direct two-way messaging and voice replies.'}
+                  {mt.noConnectedDoctorDesc}
                 </p>
               </div>
               <button
@@ -1838,7 +1839,7 @@ export const PatientDashboard: React.FC = () => {
                 onClick={() => setActiveTab('find_doctors')}
                 className="px-5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md transition-all cursor-pointer active:scale-95"
               >
-                {appLanguage === 'hi' ? 'डॉक्टर डायरेक्टरी देखें' : 'Browse Doctors Directory'}
+                {mt.browseDoctorsBtn}
               </button>
             </div>
           ) : (
@@ -1853,7 +1854,7 @@ export const PatientDashboard: React.FC = () => {
               doctorSpecialization={activeChatDoctor?.doctorSpecialization || 'General Medicine'}
               doctorClinic={activeChatDoctor?.doctorClinic || 'Apollo Hospitals'}
               userLanguage={selectedLocale}
-              targetLanguage={((activeChatDoctor as any)?.preferredLanguage as any) || 'en-IN'}
+              targetLanguage={((activeChatDoctor as any)?.preferredLanguage as any)}
               healthUpdates={confirmedUpdates}
             />
           )}

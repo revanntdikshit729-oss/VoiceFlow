@@ -96,6 +96,7 @@ export const bn: TranslationDictionary = {
   reviewNow: "পর্যালোচনা করুন",
   tabRecordHealthUpdate: "স্বাস্থ্য তথ্য রেকর্ড করুন",
   tabMedicalTimeline: "চিকিৎসা সময়রেখা",
+  tabMessages: "বার্তা ও উত্তর",
   tabConnectedDoctors: "সংযুক্ত চিকিৎসক",
   tabProfileAndSettings: "প্রোফাইল ও সেটিংস",
   voiceAndInterfaceLang: "ভয়েস ও ইন্টারফেসের ভাষা",

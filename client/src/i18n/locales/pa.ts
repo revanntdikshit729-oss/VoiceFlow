@@ -96,6 +96,7 @@ export const pa: TranslationDictionary = {
   reviewNow: "ਜਾਂਚ ਕਰੋ",
   tabRecordHealthUpdate: "ਸਿਹਤ ਅੱਪਡੇਟ ਰਿਕਾਰਡ ਕਰੋ",
   tabMedicalTimeline: "ਮੈਡੀਕਲ ਟਾਈਮਲਾਈਨ",
+  tabMessages: "ਸੁਨੇਹੇ ਅਤੇ ਜਵਾਬ",
   tabConnectedDoctors: "ਜੁੜੇ ਹੋਏ ਡਾਕਟਰ",
   tabProfileAndSettings: "ਪ੍ਰੋਫਾਈਲ ਅਤੇ ਭਾਸ਼ਾ ਸੈਟਿੰਗਾਂ",
   voiceAndInterfaceLang: "ਆਵਾਜ਼ ਅਤੇ ਇੰਟਰਫੇਸ ਭਾਸ਼ਾ",

@@ -96,6 +96,7 @@ export const gu: TranslationDictionary = {
   reviewNow: "સમીક્ષા કરો",
   tabRecordHealthUpdate: "આરોગ્ય અપડેટ રેકોર્ડ કરો",
   tabMedicalTimeline: "તબીબી સમયરેખા",
+  tabMessages: "સંદેશાઓ અને જવાબો",
   tabConnectedDoctors: "જોડાયેલા ડૉક્ટરો",
   tabProfileAndSettings: "પ્રોફાઇલ અને ભાષા સેટિંગ્સ",
   voiceAndInterfaceLang: "અવાજ અને ઇન્ટરફેસ ભાષા",

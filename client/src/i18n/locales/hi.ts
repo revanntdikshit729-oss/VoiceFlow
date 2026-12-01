@@ -96,6 +96,7 @@ export const hi: TranslationDictionary = {
   reviewNow: "समीक्षा करें",
   tabRecordHealthUpdate: "हेल्थ अपडेट रिकॉर्ड करें",
   tabMedicalTimeline: "मेडिकल टाइमलाइन",
+  tabMessages: "संदेश एवं उत्तर",
   tabConnectedDoctors: "जुड़े हुए डॉक्टर",
   tabProfileAndSettings: "प्रोफ़ाइल एवं सेटिंग्स",
   voiceAndInterfaceLang: "आवाज़ और इंटरफ़ेस की भाषा",

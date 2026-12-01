@@ -67,7 +67,8 @@ Your core principles:
 
 export function getLanguageDescription(code?: string): string {
   if (!code) return 'English';
-  const c = code.toLowerCase();
+  const c = code.trim().toLowerCase();
+  if (c === 'hinglish') return 'Hinglish (Conversational Romanized Hindi + English)';
   if (c.startsWith('bn')) return 'Bengali (বাংলা)';
   if (c.startsWith('ta')) return 'Tamil (தமிழ்)';
   if (c.startsWith('te')) return 'Telugu (తెలుగు)';
@@ -79,8 +80,26 @@ export function getLanguageDescription(code?: string): string {
   if (c.startsWith('or')) return 'Odia (ଓଡ଼ିଆ)';
   if (c.startsWith('as')) return 'Assamese (অসমীয়া)';
   if (c.startsWith('hi')) return 'Hindi (हिंदी)';
-  if (c === 'hinglish') return 'Hinglish (Conversational Romanized Hindi + English)';
   return 'English';
+}
+
+export function normalizeServerLangCode(code?: string): string {
+  if (!code) return 'en';
+  const c = code.trim().toLowerCase();
+  if (c === 'hinglish') return 'hinglish';
+  if (c.startsWith('hi')) return 'hi';
+  if (c.startsWith('en')) return 'en';
+  if (c.startsWith('bn')) return 'bn';
+  if (c.startsWith('ta')) return 'ta';
+  if (c.startsWith('te')) return 'te';
+  if (c.startsWith('mr')) return 'mr';
+  if (c.startsWith('gu')) return 'gu';
+  if (c.startsWith('kn')) return 'kn';
+  if (c.startsWith('ml')) return 'ml';
+  if (c.startsWith('pa')) return 'pa';
+  if (c.startsWith('or')) return 'or';
+  if (c.startsWith('as')) return 'as';
+  return 'en';
 }
 
 /**
@@ -271,12 +290,12 @@ function fallbackProcessHealthUpdate(input: ProcessTranscriptInput) {
   const pref = (input.preferredLanguage || input.language || 'en').toLowerCase();
   let patientNote = '';
   const symptomsList = symptoms.map(s => s.symptom).join(', ');
-  if (pref.startsWith('hi')) {
+  if (pref === 'hinglish') {
+    patientNote = `Aapne bataya ki aapko ${symptomsList} ke symptoms feel ho rahe hain.`;
+  } else if (pref.startsWith('hi')) {
     patientNote = `आपने बताया कि आपको ${symptomsList} के लक्षण महसूस हो रहे हैं।`;
   } else if (pref.startsWith('mr')) {
     patientNote = `आपण सांगितले की आपल्याला ${symptomsList} ची लक्षणे जाणवत आहेत.`;
-  } else if (pref === 'hinglish') {
-    patientNote = `Aapne bataya ki aapko ${symptomsList} ke symptoms feel ho rahe hain.`;
   } else if (pref.startsWith('bn')) {
     patientNote = `আপনি জানিয়েছেন যে আপনার ${symptomsList} এর লক্ষণ দেখা দিয়েছে।`;
   } else if (pref.startsWith('ta')) {
@@ -390,12 +409,12 @@ function fallbackCorrectHealthUpdate(input: CorrectHealthUpdateInput) {
 
   const pref = (input.preferredLanguage || input.language || 'en').toLowerCase();
   let confirmation = '';
-  if (pref.startsWith('hi')) {
+  if (pref === 'hinglish') {
+    confirmation = `Theek hai, maine aapke correction ke mutabik update kar diya hai. Kya ab ye bilkul sahi hai?`;
+  } else if (pref.startsWith('hi')) {
     confirmation = `ठीक है, मैंने आपके सुधार के अनुसार विवरण अपडेट कर दिया है। क्या अब यह बिल्कुल सही है?`;
   } else if (pref.startsWith('mr')) {
     confirmation = `ठीक आहे, मी तुमच्या दुरुस्तीनुसार तपशील अपडेट केला आहे. आता सर्व योग्य आहे का?`;
-  } else if (pref === 'hinglish') {
-    confirmation = `Theek hai, maine aapke correction ke mutabik update kar diya hai. Kya ab ye bilkul sahi hai?`;
   } else {
     confirmation = `Your correction has been applied to your health summary. Please verify if everything looks accurate.`;
   }
@@ -702,10 +721,10 @@ export async function translateText(input: {
     };
   }
 
-  // If source and target are the same language
+  // If source and target resolve to the exact same language (never treating Hinglish as Hindi)
   if (
     input.sourceLanguage &&
-    input.sourceLanguage.trim().toLowerCase() === input.targetLanguage.trim().toLowerCase()
+    normalizeServerLangCode(input.sourceLanguage) === normalizeServerLangCode(input.targetLanguage)
   ) {
     return {
       translatedText: input.text,
@@ -955,11 +974,50 @@ function getSmartUniversalTranslation(
       or: 'ଜ୍ୱର କମିବା ସ୍ୱାସ୍ଥ୍ୟ ସୁଧାରର ସକାରାତ୍ମକ ସଙ୍କେତ। ବର୍ତ୍ତମାନର ଔଷଧ ଜାରି ରଖନ୍ତୁ।',
       as: 'জ্বৰ কমি যোৱাটো সুস্থ হোৱাৰ এক ইতিবাচক লক্ষণ। আপোনাৰ বৰ্তমানৰ ঔষধ অব্যাহত ৰাখক।',
     },
+    // 9. Doctor advice: Monitor symptoms
+    monitor_symptoms: {
+      en: 'Your fever improving is a positive sign. Continue monitoring your symptoms.',
+      hi: 'आपका बुखार कम होना एक सकारात्मक संकेत है। अपने लक्षणों की निगरानी जारी रखें।',
+      hinglish: 'Fever kam hona ek achha sign hai. Apne symptoms monitor karte rahein.',
+      bn: 'আপনার জ্বর কমে যাওয়া একটি ইতিবাচক লক্ষণ। আপনার উপসর্গগুলো পর্যবেক্ষণ করতে থাকুন।',
+      ta: 'உங்கள் காய்ச்சல் குறைவது ஒரு நல்ல அறிகுறியாகும். உங்கள் அறிகுறிகளைத் தொடர்ந்து கண்காணிக்கவும்.',
+      te: 'మీ జ్వరం తగ్గడం మంచి సంకేతం. మీ లక్షణాలను గమనిస్తూ ఉండండి.',
+      mr: 'तुमचा ताप कमी होणे हे सकारात्मक लक्षण आहे. तुमच्या लक्षणांचे निरीक्षण सुरू ठेवा.',
+      gu: 'તમારો તાવ ઓછો થવો એ સકારાત્મક સંકેત છે. તમારા લક્ષણો પર નજર રાખવાનું ચાલુ રાખો.',
+      kn: 'ನಿಮ್ಮ ಜ್ವರ ಕಡಿಮೆಯಾಗುತ್ತಿರುವುದು ಒಳ್ಳೆಯ ಸಂಕೇತವಾಗಿದೆ. ನಿಮ್ಮ ರೋಗಲಕ್ಷಣಗಳನ್ನು ಗಮನಿಸುವುದನ್ನು ಮುಂದುವರಿಸಿ.',
+      ml: 'നിങ്ങളുടെ പനി കുറയുന്നത് നല്ല ലക്ഷണമാണ്. രോഗലക്ഷണങ്ങൾ ശ്രദ്ധിക്കുന്നത് തുടരുക.',
+      pa: 'ਤੁਹਾਡਾ ਬੁਖਾਰ ਘਟਣਾ ਇੱਕ ਚੰਗਾ ਸੰਕੇਤ ਹੈ। ਆਪਣੇ ਲੱਛਣਾਂ ਦੀ ਨਿਗਰਾਨੀ ਜਾਰੀ ਰੱਖੋ।',
+      or: 'ଆପଣଙ୍କ ଜ୍ୱର କମିବା ଏକ ସକାରାତ୍ମକ ସଙ୍କେତ। ଆପଣଙ୍କ ଲକ୍ଷଣ ଉପରେ ନଜର ରଖନ୍ତୁ।',
+      as: 'আপোনাৰ জ্বৰ কমাটো এটা ইতিবাচক লক্ষণ। আপোনাৰ লক্ষণসমূহ নিৰীক্ষণ কৰি থাকক।',
+    },
+    // 10. Patient Hinglish variant: Fever pehle se kaafi kam
+    fever_pehle_se_kam: {
+      en: 'Doctor, my fever has reduced considerably, but I still have a mild cough.',
+      hi: 'डॉक्टर, मेरा बुखार पहले से काफी कम है लेकिन हल्की खांसी अभी भी हो रही है।',
+      hinglish: 'Doctor, fever pehle se kaafi kam hai lekin halki khansi abhi bhi ho rahi hai.',
+      bn: 'ডাক্তারবাবু, আমার জ্বর আগের থেকে অনেক কমেছে কিন্তু হালকা কাশি এখনও রয়েছে।',
+      ta: 'மருத்துவர் அவர்களே, எனது காய்ச்சல் முன்பை விட குறைந்துள்ளது ஆனால் லேசான இருமல் இன்னும் உள்ளது.',
+      te: 'డాక్టర్, నా జ్వరం మునుపటి కంటే బాగా తగ్గింది కానీ తేలికపాటి దగ్గు ఇంకా ఉంది.',
+      mr: 'डॉक्टर, माझा ताप आधीपेक्षा बराच कमी झाला आहे पण हलका खोकला अजूनही आहे.',
+      gu: 'ડૉક્ટર, મારો તાવ પહેલાં કરતાં ઘણો ઓછો છે પરંતુ હળવી ખાંસી હજુ પણ છે.',
+      kn: 'ವೈದ್ಯರೇ, ನನ್ನ ಜ್ವರ ಮೊದಲಿಗಿಂತ ಸಾಕಷ್ಟು ಕಡಿಮೆಯಾಗಿದೆ ಆದರೆ ಸೌಮ್ಯವಾದ ಕೆಮ್ಮು ಇನ್ನೂ ಇದೆ.',
+      ml: 'ഡോക്ടർ, എന്റെ പനി മുമ്പത്തേക്കാൾ കുറഞ്ഞു എന്നാൽ നേരിയ ചുമ ഇപ്പോഴും ഉണ്ട്.',
+      pa: 'ਡਾਕਟਰ ਸਾਹਿਬ, ਮੇਰਾ ਬੁਖਾਰ ਪਹਿਲਾਂ ਨਾਲੋਂ ਕਾਫੀ ਘੱਟ ਹੈ ਪਰ ਹਲਕੀ ਖੰਘ ਅਜੇ ਵੀ ਹੈ।',
+      or: 'ଡାକ୍ତର, ମୋ ଜ୍ୱର ପୂର୍ବ ଅପେକ୍ଷା ବହୁତ କମିଛି କିନ୍ତୁ ସାମାନ୍ୟ କାଶ ଏବେ ବି ଅଛି।',
+      as: 'ডাক্তৰ, মোৰ জ্বৰ আগতকৈ যথেষ্ট কমিছে কিন্তু সামান্য কাহ এতিয়াও আছে।',
+    },
   };
 
-  // Match against phrase dictionary
+  // Match against phrase dictionary (exact/prefix or symptom keyword combo)
   const lower = cleanText.toLowerCase();
   const targetKey = isHinglish ? 'hinglish' : code;
+
+  if (lower.includes('fever improving is a positive sign') || lower.includes('monitor karte rahein') || lower.includes('continue monitoring your symptoms')) {
+    return phraseDictionary.monitor_symptoms[targetKey] || phraseDictionary.monitor_symptoms.en;
+  }
+  if (lower.includes('fever pehle se kaafi kam') || lower.includes('bukhar pehle se kaafi kam')) {
+    return phraseDictionary.fever_pehle_se_kam[targetKey] || phraseDictionary.fever_pehle_se_kam.en;
+  }
 
   for (const [, dict] of Object.entries(phraseDictionary)) {
     // Check if source text matches any version in this phrase set

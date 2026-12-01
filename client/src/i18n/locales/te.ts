@@ -96,6 +96,7 @@ export const te: TranslationDictionary = {
   reviewNow: "సమీక్షించండి",
   tabRecordHealthUpdate: "ఆరోగ్య సమాచారం రికార్డ్ చేయండి",
   tabMedicalTimeline: "వైద్య కాలక్రమం",
+  tabMessages: "సందేశాలు & సమాధానాలు",
   tabConnectedDoctors: "కనెక్ట్ అయిన వైద్యులు",
   tabProfileAndSettings: "ప్రొఫైల్ & భాషా సెట్టింగ్‌లు",
   voiceAndInterfaceLang: "వాయిస్ & ఇంటర్‌ఫేస్ భాష",

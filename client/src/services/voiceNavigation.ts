@@ -38,6 +38,7 @@ export type CommonIntent =
   // 3. Navigation & Views
   | 'OPEN_PROFILE'
   | 'OPEN_TIMELINE'
+  | 'OPEN_MESSAGES'
   | 'NAVIGATE_HEALTH_UPDATE'
   | 'CONNECT_DOCTOR'
   | 'FIND_DOCTOR_VOICE'
@@ -73,7 +74,7 @@ export interface VoiceCommandAction {
   language?: AppLanguage;
   role?: UserRole;
   view?: 'welcome' | 'signin' | 'signup' | 'profile';
-  tab?: 'voice_update' | 'timeline' | 'doctor_connections' | 'find_doctors' | 'connected_doctors' | 'profile' | 'patients' | 'baseline' | 'brief';
+  tab?: 'voice_update' | 'timeline' | 'messages' | 'doctor_connections' | 'find_doctors' | 'connected_doctors' | 'profile' | 'patients' | 'baseline' | 'brief';
   recordAction?: 'start' | 'stop' | 'confirm' | 'edit';
   doctorAction?: 'connect_patient' | 'save_consultation' | 'review_brief' | 'compare';
   doctorNameQuery?: string;
@@ -389,6 +390,19 @@ const INTENT_MATCHERS: IntentMatcher[] = [
       'ਪ੍ਰੋਫਾਈਲ', 'ਮੇਰੀ ਪ੍ਰੋਫਾਈਲ', 'ਸੈਟਿੰਗਾਂ', 'ਭਾਸ਼ਾ ਸੈਟਿੰਗਾਂ',
       'ପ୍ରୋଫାଇଲ', 'ମୋ ପ୍ରୋଫାଇଲ', 'ସେଟିଙ୍ଗସ୍', 'ଭାଷା ସେଟିଙ୍ଗସ୍',
       'প্ৰফাইল', 'মোৰ প্ৰফাইল', 'ছেটিংছ', 'ভাষা ছেটিংছ',
+    ],
+  },
+  {
+    intent: 'OPEN_MESSAGES',
+    payload: { tab: 'messages' },
+    patterns: [
+      'messages', 'open messages', 'doctor messages', 'replies', 'doctor replies', 'chat', 'open chat',
+      'संदेश', 'डॉक्टर के संदेश', 'उत्तर', 'चैट', 'चैट खोलें', 'संदेश खोलें',
+      'doctor ke messages', 'messages kholo', 'chat kholo', 'replies dekho',
+      'संदेश उघडा', 'डॉक्टरचे संदेश', 'बार্তা', 'বার্তা খুলুন', 'ডাক্তারের বার্তা',
+      'செய்திகள்', 'மருத்துவர் செய்திகள்', 'సందేశాలు', 'డాక్టర్ సందేశాలు',
+      'સંદેશાઓ', 'સંદેશા ખોલો', 'ಸಂದೇಶಗಳು', 'ಸಂದೇಶಗಳನ್ನು ತೆರೆಯಿರಿ',
+      'സന്ദേശങ്ങൾ', 'സുനേഹേ', 'ਸੁਨੇਹੇ', 'ବାର୍ତ୍ତା', 'বাৰ্তা',
     ],
   },
   {
@@ -1036,6 +1050,21 @@ const FEEDBACK_MESSAGES: Record<string, Record<string, string>> = {
     pa: 'ਸਿਹਤ ਅੱਪਡੇਟ ਦੀ ਪੁਸ਼ਟੀ ਹੋ ਗਈ ਹੈ ਅਤੇ ਸੁਰੱਖਿਅਤ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ।',
     or: 'ସ୍ୱାସ୍ଥ୍ୟ ଅପଡେଟ୍ ନିଶ୍ଚିତ ହେଲା ଏବଂ ସମୟରେଖାରେ ସାଇତି ରଖାଗଲା।',
     as: 'স্বাস্থ্যৰ তথ্য নিশ্চিত কৰা হ\'ল আৰু সময়ৰেখাত সংৰক্ষণ কৰা হ\'ল।',
+  },
+  OPEN_MESSAGES: {
+    en: 'Opened doctor messages and replies.',
+    hi: 'डॉक्टर के संदेश और उत्तर खुल गए हैं।',
+    hinglish: 'Doctor messages aur replies khul gaye hain.',
+    bn: 'ডাক্তারের বার্তা এবং উত্তর খোলা হয়েছে।',
+    ta: 'மருத்துவர் செய்திகள் மற்றும் பதில்கள் திறக்கப்பட்டன.',
+    te: 'డాక్టర్ సందేశాలు మరియు సమాధానాలు తెరవబడ్డాయి.',
+    mr: 'डॉक्टरांचे संदेश आणि उत्तरे उघडली आहेत.',
+    gu: 'ડૉક્ટરના સંદેશા અને જવાબો ખોલવામાં આવ્યા છે.',
+    kn: 'ವೈದ್ಯರ ಸಂದೇಶಗಳು ಮತ್ತು ಉತ್ತರಗಳನ್ನು ತೆರೆಯಲಾಗಿದೆ.',
+    ml: 'ഡോക്ടറുടെ സന്ദേശങ്ങളും മറുപടികളും തുറന്നു.',
+    pa: 'ਡਾਕਟਰ ਦੇ ਸੁਨੇਹੇ ਅਤੇ ਜਵਾਬ ਖੁੱਲ੍ਹ ਗਏ ਹਨ।',
+    or: 'ଡାକ୍ତରଙ୍କ ବାର୍ତ୍ତା ଏବଂ ଉତ୍ତର ଖୋଲାଗଲା।',
+    as: 'চিকিৎসকৰ বাৰ্তা আৰু উত্তৰ খোলা হ\'ল।',
   },
   OPEN_TIMELINE: {
     en: 'Opened medical timeline.',

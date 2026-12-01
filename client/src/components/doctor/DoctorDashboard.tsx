@@ -36,7 +36,9 @@ import { getSpokenFeedbackForIntent } from '../../services/voiceNavigation';
 import { dbService } from '../../services/db';
 import { apiService } from '../../services/api';
 import { speechService } from '../../services/speech';
-import { translations, languageOptions, getLocalizedRoleButtons, AppLanguage, appLanguageToLocale } from '../../i18n/translations';
+import { translations, languageOptions, getLocalizedRoleButtons, AppLanguage, appLanguageToLocale, languageCodeToAppLanguage } from '../../i18n/translations';
+import { messagingTranslations } from '../../i18n/messagingTranslations';
+import { isSameLanguage, normalizeLanguageCode, translateOfflineClinicalText } from '../../services/offlineTranslation';
 import { PatientDoctorChat } from '../common/PatientDoctorChat';
 import {
   PatientProfile,
@@ -53,6 +55,7 @@ import { ProfilePhotoUpload } from '../profile/ProfilePhotoUpload';
 export const DoctorDashboard: React.FC = () => {
   const { appUser, doctorProfile, appLanguage, setAppLanguage, refreshProfile } = useAuth();
   const t = translations[appLanguage] || translations.en;
+  const mt = messagingTranslations[appLanguage] || messagingTranslations.en;
   const roleLabels = getLocalizedRoleButtons(appLanguage);
   const { registerHandler, speakFeedback } = useVoiceNavigation();
 
@@ -979,8 +982,8 @@ export const DoctorDashboard: React.FC = () => {
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>Incoming Patient Requests</span>
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-black ${pendingRequests.length > 0
-                    ? 'bg-amber-500 text-white animate-pulse'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                  ? 'bg-amber-500 text-white animate-pulse'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
                   }`}>
                   {pendingRequests.length} Pending
                 </span>
@@ -1098,8 +1101,8 @@ export const DoctorDashboard: React.FC = () => {
             <button
               onClick={() => setPatientTab('approved')}
               className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${patientTab === 'approved'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400'
                 }`}
             >
               {t.tabApproved} ({authorizedPatients.length})
@@ -1107,8 +1110,8 @@ export const DoctorDashboard: React.FC = () => {
             <button
               onClick={() => setPatientTab('pending')}
               className={`flex-1 py-1.5 rounded-lg font-bold transition-all relative ${patientTab === 'pending'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400'
                 }`}
             >
               {t.tabPending} ({pendingRequests.length})
@@ -1116,8 +1119,8 @@ export const DoctorDashboard: React.FC = () => {
             <button
               onClick={() => setPatientTab('rejected_revoked')}
               className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${patientTab === 'rejected_revoked'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400'
                 }`}
             >
               {t.tabRejectedRevoked} ({rejectedOrRevokedRequests.length})
@@ -1147,8 +1150,8 @@ export const DoctorDashboard: React.FC = () => {
                       key={p.patientId}
                       onClick={() => setSelectedPatient(p)}
                       className={`w-full text-left p-3.5 rounded-2xl border transition-all ${isSelected
-                          ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 ring-2 ring-blue-500/20'
-                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/40 dark:bg-slate-950/40'
+                        ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 ring-2 ring-blue-500/20'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/40 dark:bg-slate-950/40'
                         }`}
                     >
                       <div className="flex items-center gap-3">
@@ -1473,8 +1476,8 @@ export const DoctorDashboard: React.FC = () => {
                       onClick={toggleSpeakSummary}
                       disabled={!translatedMedicalSummary || loadingSummaryTranslation}
                       className={`p-2 rounded-xl border transition-all cursor-pointer ${isSpeakingSummary
-                          ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 animate-pulse'
-                          : 'bg-slate-50 text-slate-700 dark:bg-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                        ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 animate-pulse'
+                        : 'bg-slate-50 text-slate-700 dark:bg-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
                         }`}
                       title={isSpeakingSummary ? 'Stop Audio' : 'Listen to Medical Summary'}
                     >
@@ -1908,29 +1911,29 @@ export const DoctorDashboard: React.FC = () => {
                           {/* Node dot */}
                           <div
                             className={`absolute -left-[27px] top-4 w-4 h-4 rounded-full border-2 border-white dark:border-slate-900 ${isBaseline
-                                ? 'bg-blue-600 ring-4 ring-blue-500/20'
-                                : isConsult
-                                  ? 'bg-indigo-600'
-                                  : 'bg-teal-500'
+                              ? 'bg-blue-600 ring-4 ring-blue-500/20'
+                              : isConsult
+                                ? 'bg-indigo-600'
+                                : 'bg-teal-500'
                               }`}
                           />
 
                           <div
                             className={`p-5 rounded-2xl border shadow-sm space-y-3 ${isBaseline
-                                ? 'bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/60'
-                                : isConsult
-                                  ? 'bg-indigo-50/40 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-900/50'
-                                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                              ? 'bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/60'
+                              : isConsult
+                                ? 'bg-indigo-50/40 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-900/50'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
                               }`}
                           >
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800/80">
                               <div className="flex items-center gap-2">
                                 <span
                                   className={`text-[10px] uppercase font-extrabold px-2.5 py-0.5 rounded-full ${isBaseline
-                                      ? 'bg-blue-600 text-white'
-                                      : isConsult
-                                        ? 'bg-indigo-600 text-white'
-                                        : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-200'
+                                    ? 'bg-blue-600 text-white'
+                                    : isConsult
+                                      ? 'bg-indigo-600 text-white'
+                                      : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-200'
                                     }`}
                                 >
                                   {isBaseline
@@ -2030,16 +2033,29 @@ export const DoctorDashboard: React.FC = () => {
                             ) : (
                               (() => {
                                 const u = entry.data as HealthUpdate;
-                                const confirmedSummaryText = u.finalConfirmedSummary || u.structuredSummary?.patientFriendlyNote;
+                                const origLang = u.originalLanguage || u.language || 'hinglish';
+                                const origAppLang = languageCodeToAppLanguage(normalizeLanguageCode(origLang));
+                                const origLangLabel = mt.languageNames[origAppLang] || mt.languageNames.en;
+                                const doctorLangLabel = mt.languageNames[appLanguage] || mt.languageNames.en;
+                                const sameLangAsDoctor = isSameLanguage(origLang, doctorPreferredLanguage);
+                                const rawSummary =
+                                  appLanguage === 'en' && u.structuredSummary?.clinicalNote && !u.structuredSummary.clinicalNote.includes('Demo Mode')
+                                    ? u.structuredSummary.clinicalNote
+                                    : u.finalConfirmedSummary || u.structuredSummary?.patientFriendlyNote || u.rawTranscript;
+                                const doctorTranslatedText = sameLangAsDoctor
+                                  ? ''
+                                  : isSameLanguage(u.translatedLanguage, doctorPreferredLanguage) && u.translatedSummary
+                                    ? u.translatedSummary
+                                    : translateOfflineClinicalText(u.rawTranscript || rawSummary, doctorPreferredLanguage, origLang, 'patient_to_doctor');
                                 return (
                                   <div className="space-y-3 text-xs">
                                     {/* 1. Original Patient Statement with Audio Playback */}
                                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5">
                                       <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wide">
-                                        <span>Original Patient Statement ({u.originalLanguage || 'Spoken'})</span>
+                                        <span>{mt.originalPatientStatementLabel} &middot; {origLangLabel}</span>
                                         {u.originalAudioUrl && (
                                           <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">
-                                            Audio Available
+                                            {mt.audioRecordedBadge}
                                           </span>
                                         )}
                                       </div>
@@ -2053,34 +2069,31 @@ export const DoctorDashboard: React.FC = () => {
                                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-800 dark:text-slate-200 font-bold text-[10px] transition-all cursor-pointer shadow-sm"
                                         >
                                           {playingCardAudioKey === `${u.id}_orig` ? <Pause className="w-3 h-3 text-amber-500" /> : <Play className="w-3 h-3" />}
-                                          <span>{playingCardAudioKey === `${u.id}_orig` ? 'Playing Original...' : `Play Original Audio (${u.originalLanguage || 'Spoken'})`}</span>
+                                          <span>{playingCardAudioKey === `${u.id}_orig` ? mt.playingOriginal : `${mt.playOriginalAudio} (${origLangLabel})`}</span>
                                         </button>
                                       </div>
                                     </div>
 
-                                    {/* 2. Clinical Translation in Doctor's Preferred Language */}
-                                    {confirmedSummaryText && (
+                                    {/* 2. Translation in Doctor's Preferred Language (only when differing from patient's language) */}
+                                    {!sameLangAsDoctor && doctorTranslatedText && (
                                       <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900/60 space-y-1.5">
                                         <div className="flex items-center justify-between text-[10px] font-bold text-teal-800 dark:text-teal-300">
                                           <span className="uppercase flex items-center gap-1">
                                             <FileText className="w-3 h-3" />
-                                            <span>Clinical Translation ({appLanguage.toUpperCase()})</span>
-                                          </span>
-                                          <span className="bg-teal-200/70 dark:bg-teal-900/80 px-1.5 py-0.5 rounded text-[9px] font-medium">
-                                            Doctor Language
+                                            <span>{mt.translationLabel} &middot; {doctorLangLabel}</span>
                                           </span>
                                         </div>
                                         <p className="text-xs font-semibold text-slate-900 dark:text-white leading-relaxed">
-                                          {confirmedSummaryText}
+                                          {doctorTranslatedText}
                                         </p>
                                         <div className="pt-1">
                                           <button
                                             type="button"
-                                            onClick={() => playTranslatedSummaryAudio(confirmedSummaryText, u.id)}
+                                            onClick={() => playTranslatedSummaryAudio(doctorTranslatedText, u.id)}
                                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[10px] transition-all cursor-pointer shadow-sm"
                                           >
                                             {playingCardAudioKey === `${u.id}_trans` ? <Pause className="w-3 h-3 text-amber-300" /> : <Play className="w-3 h-3" />}
-                                            <span>{playingCardAudioKey === `${u.id}_trans` ? 'Playing Translation...' : `Play Translated Audio (${appLanguage.toUpperCase()})`}</span>
+                                            <span>{playingCardAudioKey === `${u.id}_trans` ? mt.playingTranslation : `${mt.playTranslatedAudio} (${doctorLangLabel})`}</span>
                                           </button>
                                         </div>
                                       </div>
@@ -2122,7 +2135,7 @@ export const DoctorDashboard: React.FC = () => {
                                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-all active:scale-95 cursor-pointer"
                                       >
                                         <MessageSquare className="w-3.5 h-3.5" />
-                                        <span>Reply to Patient</span>
+                                        <span>{mt.replyToPatientBtn}</span>
                                       </button>
                                     </div>
                                   </div>
@@ -2145,14 +2158,14 @@ export const DoctorDashboard: React.FC = () => {
                       <MessageSquare className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                     </div>
                     <div>
-                      <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>Patient Communication & Two-Way Replies</span>
+                      <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                        <span>{mt.doctorMessagesTitle}</span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 uppercase tracking-wide">
-                          Live Two-Way Channel
+                          {mt.doctorMessagesBadge}
                         </span>
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Reply to {selectedPatient.fullName} using text or transcribed voice with audio playback and multilingual translation
+                        {mt.doctorMessagesSubtitle.replace('{name}', selectedPatient.fullName)}
                       </p>
                     </div>
                   </div>
@@ -2787,8 +2800,8 @@ export const DoctorDashboard: React.FC = () => {
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 font-semibold">Verification Status:</span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${doctorProfile?.isVerified
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                   }`}>
                   {doctorProfile?.isVerified ? 'Verified Practitioner' : 'Pending Verification'}
                 </span>

@@ -96,6 +96,7 @@ export const mr: TranslationDictionary = {
   reviewNow: "तपासा",
   tabRecordHealthUpdate: "आरोग्य नोंद रेकॉर्ड करा",
   tabMedicalTimeline: "वैद्यकीय इतिहास (टाइमलाइन)",
+  tabMessages: "संदेश व उत्तरे",
   tabConnectedDoctors: "जोडलेले डॉक्टर",
   tabProfileAndSettings: "प्रोफाइल आणि भाषा सेटिंग्ज",
   voiceAndInterfaceLang: "आवाज आणि इंटरफेस भाषा",

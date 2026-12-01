@@ -363,6 +363,34 @@ function persistDemoMessages() {
   }
 }
 
+function getLiveRoleLocale(role: 'patient' | 'doctor', fallback: LanguageCode): LanguageCode {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const key = role === 'doctor' ? 'voiceflow_language_doctor' : 'voiceflow_language_patient';
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const s = saved.trim().toLowerCase();
+        if (s === 'hinglish') return 'hinglish';
+        if (s === 'hi' || s === 'hi-in') return 'hi-IN';
+        if (s === 'en' || s === 'en-in') return 'en-IN';
+        if (s === 'bn' || s === 'bn-in') return 'bn-IN';
+        if (s === 'ta' || s === 'ta-in') return 'ta-IN';
+        if (s === 'te' || s === 'te-in') return 'te-IN';
+        if (s === 'mr' || s === 'mr-in') return 'mr-IN';
+        if (s === 'gu' || s === 'gu-in') return 'gu-IN';
+        if (s === 'kn' || s === 'kn-in') return 'kn-IN';
+        if (s === 'ml' || s === 'ml-in') return 'ml-IN';
+        if (s === 'pa' || s === 'pa-in') return 'pa-IN';
+        if (s === 'or' || s === 'or-in') return 'or-IN';
+        if (s === 'as' || s === 'as-in') return 'as-IN';
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return fallback;
+}
+
 export const dbService = {
   // --- User Profiles ---
   async createUserProfile(user: AppUser): Promise<void> {
@@ -416,7 +444,10 @@ export const dbService = {
 
   async getPatientProfile(patientId: string): Promise<PatientProfile | null> {
     if (!db || patientId.startsWith('demo-')) {
-      return demoPatientProfile;
+      return {
+        ...demoPatientProfile,
+        preferredLanguage: getLiveRoleLocale('patient', demoPatientProfile.preferredLanguage),
+      };
     }
     const snap = await getDoc(doc(db, 'patients', patientId));
     if (!snap.exists()) return null;
@@ -554,7 +585,10 @@ export const dbService = {
 
   async getDoctorProfile(doctorId: string): Promise<DoctorProfile | null> {
     if (!db || doctorId.startsWith('demo-')) {
-      return demoDoctorProfile;
+      return {
+        ...demoDoctorProfile,
+        preferredLanguage: getLiveRoleLocale('doctor', demoDoctorProfile.preferredLanguage || 'en-IN'),
+      };
     }
     const snap = await getDoc(doc(db, 'doctors', doctorId));
     if (!snap.exists()) return null;
@@ -587,7 +621,11 @@ export const dbService = {
    */
   async getPublicDoctorsDirectory(): Promise<PublicDoctorProfile[]> {
     if (!db) {
-      return demoPublicDoctors;
+      return demoPublicDoctors.map((docItem) =>
+        docItem.doctorId === 'demo-doctor-001'
+          ? { ...docItem, preferredLanguage: getLiveRoleLocale('doctor', demoDoctorProfile.preferredLanguage || 'en-IN') }
+          : docItem
+      );
     }
     const q = query(collection(db, 'doctors'), where('isVerified', '==', true));
     const snap = await getDocs(q);
@@ -603,6 +641,7 @@ export const dbService = {
         qualifications: data.qualifications || (data.registrationNumber ? `Reg: ${data.registrationNumber}` : 'Certified Medical Practitioner'),
         description: data.description || `Consultant ${data.specialization || 'Practitioner'} practicing at ${data.clinicOrHospital || 'Clinic / Hospital'}.`,
         isVerified: true,
+        preferredLanguage: data.preferredLanguage || undefined,
       };
     });
   },
@@ -613,7 +652,11 @@ export const dbService = {
    */
   subscribePublicDoctorsDirectory(callback: (doctors: PublicDoctorProfile[]) => void): () => void {
     if (!db) {
-      callback(demoPublicDoctors);
+      callback(demoPublicDoctors.map((docItem) =>
+        docItem.doctorId === 'demo-doctor-001'
+          ? { ...docItem, preferredLanguage: getLiveRoleLocale('doctor', demoDoctorProfile.preferredLanguage || 'en-IN') }
+          : docItem
+      ));
       return () => {};
     }
     const q = query(collection(db, 'doctors'), where('isVerified', '==', true));
@@ -632,6 +675,7 @@ export const dbService = {
             qualifications: data.qualifications || (data.registrationNumber ? `Reg: ${data.registrationNumber}` : 'Certified Medical Practitioner'),
             description: data.description || `Consultant ${data.specialization || 'Practitioner'} practicing at ${data.clinicOrHospital || 'Clinic / Hospital'}.`,
             isVerified: true,
+            preferredLanguage: data.preferredLanguage || undefined,
           };
         });
         callback(list);
@@ -1047,7 +1091,12 @@ export const dbService = {
   },
 
   async getAuthorizedPatientsForDoctor(doctorId: string): Promise<PatientProfile[]> {
-    if (!db || doctorId.startsWith('demo-')) return [demoPatientProfile];
+    if (!db || doctorId.startsWith('demo-')) {
+      return [{
+        ...demoPatientProfile,
+        preferredLanguage: getLiveRoleLocale('patient', demoPatientProfile.preferredLanguage),
+      }];
+    }
     const patientsMap = new Map<string, PatientProfile>();
 
     // 1. Direct query on patients collection where authorizedDoctorIds array-contains doctorId
@@ -1121,7 +1170,10 @@ export const dbService = {
     callback: (patients: PatientProfile[]) => void
   ): () => void {
     if (!db || doctorId.startsWith('demo-')) {
-      callback([demoPatientProfile]);
+      callback([{
+        ...demoPatientProfile,
+        preferredLanguage: getLiveRoleLocale('patient', demoPatientProfile.preferredLanguage),
+      }]);
       return () => {};
     }
 

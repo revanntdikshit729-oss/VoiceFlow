@@ -96,6 +96,7 @@ export const ta: TranslationDictionary = {
   reviewNow: "ஆய்வு செய்",
   tabRecordHealthUpdate: "சுகாதார தகவலைப் பதிவுசெய்",
   tabMedicalTimeline: "மருத்துவ காலவரிசை",
+  tabMessages: "செய்திகள் & பதில்கள்",
   tabConnectedDoctors: "இணைக்கப்பட்ட மருத்துவர்கள்",
   tabProfileAndSettings: "சுயவிவரம் & மொழி அமைப்புகள்",
   voiceAndInterfaceLang: "குரல் மற்றும் இடைமுக மொழி",

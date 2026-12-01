@@ -88,6 +88,7 @@ export interface PublicDoctorProfile {
   qualifications?: string;
   description?: string;
   isVerified?: boolean;
+  preferredLanguage?: LanguageCode;
 }
 
 export interface SymptomStatus {

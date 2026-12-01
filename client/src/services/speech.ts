@@ -20,7 +20,8 @@ export const speechService = {
     return typeof window !== 'undefined' && 'speechSynthesis' in window;
   },
 
-  // Map LanguageCode to BCP-47 speech recognition locale
+  // Map LanguageCode to BCP-47 speech recognition locale (STT)
+  // Note: Hinglish uses 'en-IN' so spoken Hinglish/English transcribes in Roman script rather than silently converting to Devanagari Hindi.
   getRecognitionLocale(language: LanguageCode): string {
     switch (language) {
       case 'bn-IN': return 'bn-IN';
@@ -34,11 +35,20 @@ export const speechService = {
       case 'or-IN': return 'or-IN';
       case 'as-IN': return 'as-IN';
       case 'hi-IN': return 'hi-IN';
-      case 'hinglish': return 'hi-IN';
+      case 'hinglish': return 'en-IN';
       case 'en-IN':
       default:
         return 'en-IN';
     }
+  },
+
+  // Map LanguageCode + text script to BCP-47 speech synthesis locale (TTS)
+  getSynthesisLocale(language: LanguageCode, text = ''): string {
+    if (language === 'hinglish') {
+      // Respect Roman script for Hinglish; only use hi-IN if Devanagari characters are explicitly present
+      return /[\u0900-\u097F]/.test(text) ? 'hi-IN' : 'en-IN';
+    }
+    return this.getRecognitionLocale(language);
   },
 
   startListening(language: LanguageCode, callbacks: SpeechRecognitionCallbacks) {
@@ -215,8 +225,8 @@ export const speechService = {
       if (strict) return null;
     }
 
-    // 10. Hindi
-    if (hasDevanagari || language === 'hi-IN') {
+    // 10. Hindi (only if explicitly Hindi OR Devanagari script when NOT Hinglish)
+    if (language === 'hi-IN' || (hasDevanagari && language !== 'hinglish')) {
       const naturalHindi = voices.find(
         (v) => (v.lang === 'hi-IN' || v.lang.startsWith('hi')) && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Swara') || v.name.includes('Madhur'))
       ) || voices.find((v) => v.lang === 'hi-IN' || v.lang.startsWith('hi'));
@@ -224,16 +234,23 @@ export const speechService = {
       if (strict && language === 'hi-IN') return null;
     }
 
-    // 11. Hinglish
+    // 11. Hinglish (Roman-script Indian conversational Hindi + English)
     if (language === 'hinglish') {
+      // Prioritize natural Indian English voices ('en-IN') that pronounce Indian/Hinglish words naturally
       const naturalIndianEng = voices.find(
-        (v) => v.lang === 'en-IN' && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Heera') || v.name.includes('Neerja'))
-      ) || voices.find((v) => v.lang === 'en-IN' || (v.lang.includes('IN') && v.lang.startsWith('en')));
+        (v) =>
+          (v.lang === 'en-IN' || v.lang.replace('_', '-').toLowerCase() === 'en-in') &&
+          (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Neerja') || v.name.includes('Prabhat') || v.name.includes('Heera') || v.name.includes('Ravi'))
+      ) || voices.find((v) => v.lang === 'en-IN' || v.lang.replace('_', '-').toLowerCase() === 'en-in' || (v.lang.includes('IN') && v.lang.startsWith('en')));
       if (naturalIndianEng) return naturalIndianEng;
+
+      // Secondary: Indian multilingual Hindi/Indian voice before falling back to generic English
+      const indianVoice = voices.find((v) => v.lang === 'hi-IN' && v.name.includes('Google')) || voices.find((v) => v.lang.includes('-IN') || v.lang.includes('_IN'));
+      if (indianVoice) return indianVoice;
     }
 
     // 12. Indian English
-    const indEng = voices.find((v) => v.lang === 'en-IN');
+    const indEng = voices.find((v) => v.lang === 'en-IN' || v.lang.replace('_', '-').toLowerCase() === 'en-in');
     if (indEng) return indEng;
 
     // 13. System default English voice (only for English/Hinglish or non-strict)
@@ -290,7 +307,7 @@ export const speechService = {
     }
 
     const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.lang = this.getRecognitionLocale(language);
+    utterance.lang = this.getSynthesisLocale(language, cleanText);
 
     // Human-like cadence: calm, empathetic tempo (0.92) with natural pitch (1.0)
     utterance.rate = 0.92;
@@ -300,6 +317,7 @@ export const speechService = {
       const voice = compatibleVoice || this.getBestVoice(language, cleanText, false);
       if (voice) {
         utterance.voice = voice;
+        utterance.lang = voice.lang || utterance.lang;
       }
 
       utterance.onend = () => {

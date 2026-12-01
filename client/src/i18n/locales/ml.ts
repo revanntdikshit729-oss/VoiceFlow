@@ -96,6 +96,7 @@ export const ml: TranslationDictionary = {
   reviewNow: "പരിശോധിക്കുക",
   tabRecordHealthUpdate: "വിവരങ്ങൾ റെക്കോർഡ് ചെയ്യുക",
   tabMedicalTimeline: "ചികിത്സാ ടൈംലൈൻ",
+  tabMessages: "സന്ദേശങ്ങളും മറുപടികളും",
   tabConnectedDoctors: "ബന്ധിപ്പിച്ച ഡോക്ടർമാർ",
   tabProfileAndSettings: "പ്രൊഫൈലും ഭാഷാ ക്രമീകരണങ്ങളും",
   voiceAndInterfaceLang: "സംസാര ഭാഷയും ആപ്പ് ഭാഷയും",
